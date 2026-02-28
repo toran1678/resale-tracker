@@ -55,3 +55,10 @@ Thumbs.db
 # Logs
 logs
 *.log
+
+# KREAM auth token (민감 정보 - 절대 커밋하지 말 것!)
+backend/kream_token.json
+
+# 디버그/임시 스크립트
+backend/debug_trades.py
+backend/kream_auth.py
