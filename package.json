@@ -1,10 +1,16 @@
 {
   "name": "resaletracker",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "리세일 플랫폼 데이터 수집 및 회전율 분석 데스크톱 앱",
+  "main": "electron/main.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "concurrently --kill-others-on-fail --prefix-colors \"cyan,green,magenta\" --names \"vite,api,electron\" \"npm run dev:frontend\" \"npm run dev:api\" \"npm run electron:wait\"",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "dev:api": "backend\\venv\\Scripts\\python.exe backend\\start.py",
+    "electron:wait": "wait-on http://127.0.0.1:5173 http://127.0.0.1:8000/health && npm run electron:dev",
+    "electron:dev": "cross-env NODE_ENV=development electron .",
+    "build:frontend": "npm --prefix frontend run build",
+    "build": "npm run build:frontend && electron-builder"
   },
   "repository": {
     "type": "git",
@@ -20,7 +26,9 @@
   "homepage": "https://github.com/toran1678/resale-tracker#readme",
   "devDependencies": {
     "concurrently": "^9.2.1",
+    "cross-env": "^7.0.3",
     "electron": "^40.6.1",
     "wait-on": "^9.0.4"
   }
 }
+
