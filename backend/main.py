@@ -1,11 +1,16 @@
 """
-main.py - ResaleTracker FastAPI 서버
+main.py - ResaleTracker FastAPI 서버 (v2)
 
 엔드포인트:
-  POST   /api/products/{platform}/{id}/collect  : KREAM 수집 + DB 저장
-  GET    /api/products                          : 상품 목록 + 통계
-  GET    /api/products/{platform}/{id}          : 상품 상세
-  DELETE /api/products/{platform}/{id}          : 상품 삭제
+  POST   /api/projects                             : 프로젝트 생성
+  GET    /api/projects                             : 프로젝트 목록
+  DELETE /api/projects/{id}                        : 프로젝트 삭제
+  POST   /api/projects/{id}/collect               : 전 플랫폼 일괄 수집
+  GET    /api/projects/{id}/results               : 프로젝트 내 상품 목록+통계
+  POST   /api/products/{platform}/{id}/collect    : 단일 상품 수집 (기존 호환)
+  GET    /api/products                            : 상품 목록 + 통계
+  GET    /api/products/{platform}/{id}            : 상품 상세
+  DELETE /api/products/{platform}/{id}            : 상품 삭제
 """
 
 from contextlib import asynccontextmanager
@@ -18,7 +23,7 @@ from pydantic import BaseModel
 import database as db
 
 # 지원 플랫폼
-SUPPORTED_PLATFORMS = {"kream", "bunjang", "joonggonara"}
+SUPPORTED_PLATFORMS = {"kream", "bunjang", "joonggonara", "gugus", "fruits"}
 
 
 @asynccontextmanager
@@ -29,8 +34,8 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="ResaleTracker API",
-    description="리세일 플랫폼 데이터 수집 및 회전율 분석",
-    version="0.1.0",
+    description="멀티 플랫폼 리서치 도구 — 번개장터·중고나라·KREAM 등 통합 수집",
+    version="2.0.0",
     lifespan=lifespan,
 )
 
@@ -42,7 +47,7 @@ app.add_middleware(
 )
 
 
-# ── Pydantic 응답 모델 ────────────────────────────────────────────────────────
+# ── Pydantic 모델 ─────────────────────────────────────────────────────────────
 
 class SizeOption(BaseModel):
     size: Optional[str]
@@ -58,16 +63,20 @@ class SaleRecord(BaseModel):
     size: Optional[str]
     price: float
     fast_delivery: int
+    condition: Optional[str] = None
+    components: Optional[str] = None
     url: Optional[str] = None
 
 
 class ProductSummary(BaseModel):
     platform: str
     product_id: str
+    project_id: Optional[int] = None
     name: Optional[str]
     translated_name: Optional[str]
     brand: Optional[str]
     model_number: Optional[str]
+    image_url: Optional[str] = None
     last_sale_price: Optional[float]
     lowest_ask: Optional[float]
     highest_bid: Optional[float]
@@ -77,13 +86,35 @@ class ProductSummary(BaseModel):
     price_premium: Optional[float]
     price_premium_pct: Optional[float]
     wish_count: Optional[int]
+    sales_90d: int = 0
     sales_30d: int
     sales_7d: int
     sales_today: int
     avg_price_30d: float
+    avg_price_7d: float = 0.0
     turnover_rate: float
     last_collected: Optional[str]
     updated_at: Optional[str]
+
+
+class ProjectItemResult(BaseModel):
+    platform: str
+    product_id: str
+    product_name: Optional[str] = None
+    translated_name: Optional[str] = None
+    image_url: Optional[str] = None
+    sale_date: Optional[str] = None
+    price: Optional[float] = None
+    url: Optional[str] = None
+    condition: Optional[str] = None
+    components: Optional[str] = None
+    fast_delivery: Optional[int] = None
+    sale_id: Optional[int] = None
+    size: Optional[str] = None
+    user_condition: Optional[str] = None
+    user_components: Optional[str] = None
+    user_size: Optional[str] = None
+    list_date: Optional[str] = None
 
 
 class ProductDetail(ProductSummary):
@@ -105,6 +136,83 @@ class CollectResult(BaseModel):
     message: str
 
 
+class ProjectCreate(BaseModel):
+    name: str
+    keyword: str
+
+
+class SalePreview(BaseModel):
+    platform: str
+    product_id: str
+    name: Optional[str] = None
+    price: float
+    sale_date: Optional[str] = None
+    url: Optional[str] = None
+    image_url: Optional[str] = None
+    size: Optional[str] = None
+    condition: Optional[str] = None
+    components: Optional[str] = None
+    list_date: Optional[str] = None
+
+
+class ProductPreview(BaseModel):
+    platform: str
+    product_id: str
+    name: Optional[str]
+    translated_name: Optional[str] = None
+    brand: Optional[str] = None
+    image_url: Optional[str] = None
+    sales: list[SalePreview]
+    # KREAM의 경우 추가 필드들 (통계 등)
+    extra_info: Optional[dict] = None
+
+
+class CommitRequest(BaseModel):
+    project_id: int
+    platform: str
+    product_id: str
+    product_info: dict  # upsert_product용
+    sales: list[dict]    # insert_sales용
+
+
+class ProjectSummary(BaseModel):
+    id: int
+    name: str
+    keyword: str
+    platform_count: int = 0
+    product_count: int = 0
+    last_collected: Optional[str] = None
+    created_at: str
+    updated_at: str
+
+
+class PlatformStat(BaseModel):
+    platform: str
+    count: int
+    avg_price: float
+
+class ProjectStats(BaseModel):
+    platform_distribution: list[PlatformStat]
+    sales_7d: int
+    sales_30d: int
+    sales_90d: int
+
+class SaleUpdate(BaseModel):
+    user_condition: Optional[str] = None
+    user_components: Optional[str] = None
+    user_size: Optional[str] = None
+
+
+class ProjectCollectResult(BaseModel):
+    project_id: int
+    results: list[CollectResult]
+
+
+class TokenUpdate(BaseModel):
+    token: str
+    device_id: Optional[str] = None
+
+
 # ── 헬퍼 ─────────────────────────────────────────────────────────────────────
 
 def _check_platform(platform: str):
@@ -115,37 +223,167 @@ def _check_platform(platform: str):
         )
 
 
-# ── 엔드포인트 ────────────────────────────────────────────────────────────────
-
-@app.post(
-    "/api/products/{platform}/{product_id}/collect",
-    response_model=CollectResult,
-    summary="상품 수집",
-    description="지정한 플랫폼에서 상품 정보 및 체결 내역을 수집해 DB에 저장합니다.",
-)
-async def collect_product(
-    platform: str, 
-    product_id: str,
-    max_pages: int = Query(3, description="검색형 플랫폼(번장, 중나) 수집 페이지 수 (기본 3)")
-):
+def _fetch_only(platform: str, product_id: str, max_pages: int) -> ProductPreview:
+    """DB 저장 없이 데이터만 긁어서 반환"""
     _check_platform(platform)
 
     if platform == "kream":
-        from kream_scraper import get_product_info, get_all_sales, load_token
-
-        info = get_product_info(product_id)
+        from kream_scraper import get_product_info, get_all_sales, load_token_data, search_product_by_keyword
+        
+        # 1. 키워드/ID로 KREAM 상품 찾기
+        real_id = search_product_by_keyword(product_id)
+        if not real_id:
+            raise HTTPException(status_code=404, detail=f"KREAM 검색 결과 없음: {product_id}")
+            
+        info = get_product_info(real_id)
         if not info:
-            db.log_collection(platform, product_id, success=False, message="상품 정보 수집 실패")
-            raise HTTPException(status_code=404, detail=f"KREAM 상품 #{product_id}를 찾을 수 없습니다.")
+            raise HTTPException(status_code=404, detail=f"KREAM 상품 정보 수집 실패: {real_id}")
+            
+        t_data = load_token_data()
+        token = t_data.get("token")
+        sales_data = []
+        if token:
+            try:
+                sales_data = get_all_sales(real_id, t_data, max_pages=100) # 모든 데이터 수집을 위해 한도 대폭 상향
+            except Exception as e:
+                if str(e) == "KREAM_AUTH_REQUIRED":
+                    raise HTTPException(status_code=401, detail="KREAM 인증 토큰이 만료되었습니다. 다시 설정해주세요.")
+                raise e
+            
+        return ProductPreview(
+            platform=platform,
+            product_id=product_id, # 입력받은 키워드 유지
+            name=info.get("name"),
+            translated_name=info.get("translated_name"),
+            brand=info.get("brand"),
+            image_url=info.get("image_url"),
+            sales=[SalePreview(
+                platform=platform,
+                product_id=product_id,
+                name=s.get("name") or info.get("name"),
+                price=s["price"],
+                sale_date=s.get("sale_date") or s.get("date"),
+                size=s.get("size"),
+                condition=None,
+                components=None,
+                url=s.get("url"),
+                image_url=s.get("image_url"),
+                list_date=s.get("list_date")
+            ) for s in sales_data],
+            extra_info=info # 통계 등 보관
+        )
 
-        db.upsert_product(platform, info)
+    elif platform == "bunjang":
+        import bunjang_scraper
+        info = bunjang_scraper.get_bunjang_data(product_id, max_pages=max_pages)
+        sales = info.get("recent_sales", [])
+        return ProductPreview(
+            platform=platform,
+            product_id=product_id,
+            name=info.get("translated_name") or info.get("name"),
+            image_url=info.get("image_url"),
+            sales=[SalePreview(
+                platform=platform,
+                product_id=product_id,
+                name=s.get("name"),
+                price=s["price"],
+                sale_date=s.get("sale_date"),
+                url=s.get("url"),
+                image_url=s.get("image_url"),
+                condition=s.get("condition"),
+                components=s.get("components"),
+                list_date=s.get("list_date")
+            ) for s in sales],
+            extra_info=info
+        )
+
+    elif platform == "joonggonara":
+        import joonggonara_scraper
+        info = joonggonara_scraper.get_joonggonara_data(product_id, max_pages=max_pages)
+        sales = info.get("recent_sales", [])
+        return ProductPreview(
+            platform=platform,
+            product_id=product_id,
+            name=info.get("translated_name") or info.get("name"),
+            image_url=info.get("image_url"),
+            sales=[SalePreview(
+                platform=platform,
+                product_id=product_id,
+                name=s.get("name"),
+                price=s["price"],
+                sale_date=s.get("sale_date"),
+                url=s.get("url"),
+                image_url=s.get("image_url"),
+                condition=s.get("condition"),
+                components=s.get("components"),
+                list_date=s.get("list_date")
+            ) for s in sales],
+            extra_info=info
+        )
+    
+    elif platform in ["gugus", "fruits"]:
+        # 유사 로직...
+        m = __import__(f"{platform}_scraper")
+        f = getattr(m, f"get_{platform}_data")
+        info = f(product_id, max_pages=5) # 미리보기 수집량 상향 (1 -> 5)
+        sales = info.get("recent_sales", [])
+        return ProductPreview(
+            platform=platform,
+            product_id=product_id,
+            name=info.get("name"),
+            sales=[SalePreview(
+                platform=platform,
+                product_id=product_id,
+                name=s.get("name"),
+                price=s["price"],
+                sale_date=s.get("date"),
+                url=s.get("url"),
+                image_url=s.get("image_url")
+            ) for s in sales],
+            extra_info=info
+        )
+    
+    raise HTTPException(status_code=501, detail=f"Preview not implemented for {platform}")
+
+
+def _collect_single(platform: str, product_id: str, max_pages: int, project_id: Optional[int] = None) -> CollectResult:
+    """단일 플랫폼 수집 공통 로직 (동기). 성공/실패 CollectResult 반환."""
+    _check_platform(platform)
+
+    if platform == "kream":
+        from kream_scraper import get_product_info, get_all_sales, load_token_data, search_product_by_keyword
+
+        # 1. 키워드로 KREAM 상품 검색
+        real_product_id = search_product_by_keyword(product_id)
+        if not real_product_id:
+            db.log_collection(platform, product_id, success=False, message="KREAM 검색 결과 없음")
+            raise HTTPException(status_code=404, detail=f"KREAM에서 '{product_id}' 검색 결과를 찾을 수 없습니다.")
+
+        # 2. 정보 수집 (찾은 ID로)
+        info = get_product_info(real_product_id)
+        if not info:
+            db.log_collection(platform, real_product_id, success=False, message="상품 정보 수집 실패")
+            raise HTTPException(status_code=404, detail=f"KREAM 상품 #{real_product_id}를 찾을 수 없습니다.")
+
+        # 3. DB 저장 (표시용 ID는 검색어인 product_id 유지, 또는 KREAM 고유명 유지 여부 고민 필요)
+        # 멀티 플랫폼 뷰어 목적상 검색어 자체를 ID로 묶는 것이 편리하므로 product_id를 키워드로 유지
+        info["product_id"] = product_id 
+        
+        db.upsert_product(platform, info, project_id=project_id)
         db.upsert_size_options(platform, product_id, info.get("size_options", []))
 
-        token = load_token()
+        t_data = load_token_data()
+        token = t_data.get("token")
         sales_count = 0
         if token:
-            sales = get_all_sales(product_id, token)
-            sales_count = db.insert_sales(platform, product_id, sales)
+            try:
+                sales = get_all_sales(real_product_id, t_data)
+                sales_count = db.insert_sales(platform, product_id, sales)
+            except Exception as e:
+                if str(e) == "KREAM_AUTH_REQUIRED":
+                    db.log_collection(platform, product_id, success=False, message="KREAM 토큰 만료")
+                    raise HTTPException(status_code=401, detail="KREAM 토큰이 만료되었습니다.")
+                raise e
         else:
             print("[WARN] KREAM 토큰 없음 — 체결 내역 수집 생략")
 
@@ -157,61 +395,248 @@ async def collect_product(
             sales_collected=sales_count,
             message="수집 완료" + ("" if token else " (토큰 없음: 체결 내역 제외)"),
         )
-        
+
     elif platform == "bunjang":
         import bunjang_scraper
-        
+
         try:
             info = bunjang_scraper.get_bunjang_data(product_id, max_pages=max_pages)
         except Exception as e:
             db.log_collection(platform, product_id, success=False, message=str(e))
             raise HTTPException(status_code=404, detail=str(e))
-            
+
         sales = info.pop("recent_sales", [])
-        db.upsert_product(platform, info)
+        db.upsert_product(platform, info, project_id=project_id)
         db.upsert_size_options(platform, product_id, info.get("size_options", []))
         sales_count = db.insert_sales(platform, product_id, sales)
-            
+
         db.log_collection(platform, product_id, success=True)
         return CollectResult(
             platform=platform,
             product_id=product_id,
             product_name=info.get("translated_name") or info.get("name"),
             sales_collected=sales_count,
-            message="번개케어 묶음 수집 완료",
+            message="번개장터 수집 완료",
         )
 
     elif platform == "joonggonara":
         import joonggonara_scraper
-        
+
         try:
             info = joonggonara_scraper.get_joonggonara_data(product_id, max_pages=max_pages)
         except Exception as e:
             db.log_collection(platform, product_id, success=False, message=str(e))
             raise HTTPException(status_code=404, detail=str(e))
-            
+
         sales = info.pop("recent_sales", [])
-        db.upsert_product(platform, info)
+        db.upsert_product(platform, info, project_id=project_id)
         db.upsert_size_options(platform, product_id, info.get("size_options", []))
         sales_count = db.insert_sales(platform, product_id, sales)
-            
+
         db.log_collection(platform, product_id, success=True)
         return CollectResult(
             platform=platform,
             product_id=product_id,
             product_name=info.get("translated_name") or info.get("name"),
             sales_collected=sales_count,
-            message="중고나라 매물 수집 완료",
+            message="중고나라 수집 완료",
         )
+
+    elif platform == "gugus":
+        import gugus_scraper
+        try:
+            info = gugus_scraper.get_gugus_data(product_id, max_pages=1)
+            sales = info.pop("recent_sales", [])
+            db.upsert_product(platform, info, project_id=project_id)
+            sales_count = db.insert_sales(platform, product_id, sales)
+            db.log_collection(platform, product_id, success=True)
+            return CollectResult(platform=platform, product_id=product_id, product_name=info.get("name"), sales_collected=sales_count, message="구구스 수집 완료")
+        except Exception as e:
+            db.log_collection(platform, product_id, success=False, message=str(e))
+            return CollectResult(platform=platform, product_id=product_id, product_name=None, sales_collected=0, message=f"구구스 실패: {e}")
+
+    elif platform == "fruits":
+        import fruits_scraper
+        try:
+            info = fruits_scraper.get_fruits_data(product_id, max_pages=1)
+            sales = info.pop("recent_sales", [])
+            db.upsert_product(platform, info, project_id=project_id)
+            sales_count = db.insert_sales(platform, product_id, sales)
+            db.log_collection(platform, product_id, success=True)
+            return CollectResult(platform=platform, product_id=product_id, product_name=info.get("name"), sales_collected=sales_count, message="후르츠 수집 완료")
+        except Exception as e:
+            db.log_collection(platform, product_id, success=False, message=str(e))
+            return CollectResult(platform=platform, product_id=product_id, product_name=None, sales_collected=0, message=f"후르츠 실패: {e}")
+
+
+# ── 프로젝트 엔드포인트 ───────────────────────────────────────────────────────
+
+@app.post(
+    "/api/projects",
+    response_model=ProjectSummary,
+    summary="프로젝트 생성",
+    description="검색 키워드로 새 리서치 프로젝트를 만듭니다.",
+)
+async def create_project(body: ProjectCreate):
+    project_id = db.create_project(name=body.name, keyword=body.keyword)
+    project = db.get_project(project_id)
+    return ProjectSummary(
+        id=project["id"],
+        name=project["name"],
+        keyword=project["keyword"],
+        created_at=project["created_at"],
+        updated_at=project["updated_at"],
+    )
+
+
+@app.get(
+    "/api/projects",
+    response_model=list[ProjectSummary],
+    summary="프로젝트 목록",
+)
+async def list_projects():
+    rows = db.get_projects()
+    return [ProjectSummary(**{k: v for k, v in r.items() if k in ProjectSummary.model_fields}) for r in rows]
+
+
+@app.delete(
+    "/api/projects/{project_id}",
+    summary="프로젝트 삭제",
+)
+async def remove_project(project_id: int):
+    deleted = db.delete_project(project_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="프로젝트를 찾을 수 없습니다.")
+    return {"message": f"프로젝트 #{project_id} 삭제 완료"}
+
+
+@app.post(
+    "/api/projects/{project_id}/collect",
+    response_model=ProjectCollectResult,
+    summary="프로젝트 전 플랫폼 일괄 수집",
+    description="프로젝트의 키워드로 모든 지원 플랫폼에서 동시에 수집합니다.",
+)
+async def collect_project(
+    project_id: int,
+    max_pages: int = Query(3, description="페이지 수 (번개장터·중고나라)"),
+):
+    project = db.get_project(project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="프로젝트를 찾을 수 없습니다.")
+
+    keyword = project["keyword"]
+    results = []
+
+    # 번개장터 수집
+    try:
+        r = _collect_single("bunjang", keyword, max_pages, project_id=project_id)
+        results.append(r)
+    except Exception as e:
+        results.append(CollectResult(platform="bunjang", product_id=keyword, product_name=None, sales_collected=0, message=f"실패: {e}"))
+
+    # 중고나라 수집
+    try:
+        r = _collect_single("joonggonara", keyword, max_pages, project_id=project_id)
+        results.append(r)
+    except Exception as e:
+        results.append(CollectResult(platform="joonggonara", product_id=keyword, product_name=None, sales_collected=0, message=f"실패: {e}"))
+
+    # KREAM 수집
+    try:
+        r = _collect_single("kream", keyword, max_pages, project_id=project_id)
+        results.append(r)
+    except Exception as e:
+        results.append(CollectResult(platform="kream", product_id=keyword, product_name=None, sales_collected=0, message=f"실패: {e}"))
+
+    # 구구스 수집
+    try:
+        r = _collect_single("gugus", keyword, max_pages, project_id=project_id)
+        results.append(r)
+    except Exception as e:
+        results.append(CollectResult(platform="gugus", product_id=keyword, product_name=None, sales_collected=0, message=f"실패: {e}"))
+
+    # 후르츠패밀리 수집
+    try:
+        r = _collect_single("fruits", keyword, max_pages, project_id=project_id)
+        results.append(r)
+    except Exception as e:
+        results.append(CollectResult(platform="fruits", product_id=keyword, product_name=None, sales_collected=0, message=f"실패: {e}"))
+
+    return ProjectCollectResult(project_id=project_id, results=results)
+
+
+@app.get(
+    "/api/projects/{project_id}/results",
+    response_model=list[ProjectItemResult],
+    summary="프로젝트 수집 결과",
+    description="프로젝트에 속한 모든 플랫폼의 개별 매물 목록을 반환합니다.",
+)
+async def get_project_results(project_id: int):
+    project = db.get_project(project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="프로젝트를 찾을 수 없습니다.")
+    rows = db.get_project_results(project_id)
+    return [ProjectItemResult(**row) for row in rows]
+
+
+@app.get("/api/projects/{project_id}/stats", response_model=ProjectStats, summary="프로젝트 통계 조회")
+async def get_project_stats_api(project_id: int):
+    return db.get_project_stats(project_id)
+
+
+# ── 기존 단일 상품 수집 엔드포인트 (하위 호환) ───────────────────────────────
+
+@app.post("/api/projects/{project_id}/preview-collect", response_model=ProductPreview, summary="수집 미리보기")
+async def preview_collect(
+    project_id: int,
+    platform: str,
+    product_id: Optional[str] = None, # 기본은 프로젝트 키워드
+    max_pages: int = Query(100, description="미리보기 수집 페이지"),
+):
+    project = db.get_project(project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="프로젝트 없음")
+    
+    target_id = product_id or project["keyword"]
+    return _fetch_only(platform, target_id, max_pages)
+
+
+@app.post("/api/projects/{project_id}/commit-results", summary="수집 결과 확정 저장")
+async def commit_results(body: CommitRequest):
+    # body: project_id, platform, product_id, product_info, sales
+    db.upsert_product(body.platform, body.product_info, project_id=body.project_id)
+    
+    # 사이즈 옵션이 있다면 저장
+    if "size_options" in body.product_info:
+        db.upsert_size_options(body.platform, body.product_id, body.product_info["size_options"])
+    
+    # 선택된 세일즈만 저장
+    count = db.insert_sales(body.platform, body.product_id, body.sales)
+    
+    db.log_collection(body.platform, body.product_id, success=True, message=f"{count}건 선택 저장")
+    return {"message": f"{count}건 저장 완료", "sales_collected": count}
+
+
+@app.post(
+    "/api/products/{platform}/{product_id}/collect",
+    response_model=CollectResult,
+    summary="단일 상품 수집",
+    description="특정 플랫폼에서 단건 수집합니다.",
+)
+async def collect_product(
+    platform: str,
+    product_id: str,
+    max_pages: int = Query(10, description="페이지 수 (번개장터·중고나라, 기본 10페이지=500건)"),
+):
+    return _collect_single(platform, product_id, max_pages)
 
 
 @app.get(
     "/api/products",
     response_model=list[ProductSummary],
     summary="상품 목록",
-    description="수집된 상품 목록과 30일 통계/회전율을 반환합니다.",
 )
-async def list_products(platform: Optional[str] = Query(None, description="플랫폼 필터 (예: kream)")):
+async def list_products(platform: Optional[str] = Query(None, description="플랫폼 필터")):
     rows = db.get_products_with_stats(platform)
     return [ProductSummary(**row) for row in rows]
 
@@ -220,7 +645,6 @@ async def list_products(platform: Optional[str] = Query(None, description="플�
     "/api/products/{platform}/{product_id}",
     response_model=ProductDetail,
     summary="상품 상세",
-    description="상품 상세 정보, 사이즈별 가격, 최근 체결 50건을 반환합니다.",
 )
 async def get_product(platform: str, product_id: str):
     _check_platform(platform)
@@ -228,14 +652,15 @@ async def get_product(platform: str, product_id: str):
     if not detail:
         raise HTTPException(status_code=404, detail="상품을 찾을 수 없습니다.")
 
-    # 통계 집계 (목록 함수 재활용)
     stats_list = db.get_products_with_stats(platform)
     stats = next((s for s in stats_list if s["product_id"] == product_id), {})
     detail.update({
-        "sales_30d":    stats.get("sales_30d", 0),
-        "sales_7d":     stats.get("sales_7d", 0),
-        "sales_today":  stats.get("sales_today", 0),
+        "sales_90d":     stats.get("sales_90d", 0),
+        "sales_30d":     stats.get("sales_30d", 0),
+        "sales_7d":      stats.get("sales_7d", 0),
+        "sales_today":   stats.get("sales_today", 0),
         "avg_price_30d": stats.get("avg_price_30d", 0),
+        "avg_price_7d":  stats.get("avg_price_7d", 0),
         "turnover_rate": stats.get("turnover_rate", 0.0),
         "last_collected": stats.get("last_collected"),
     })
@@ -245,7 +670,6 @@ async def get_product(platform: str, product_id: str):
 @app.delete(
     "/api/products/{platform}/{product_id}",
     summary="상품 삭제",
-    description="상품 및 관련 체결 내역, 수집 로그를 모두 삭제합니다.",
 )
 async def remove_product(platform: str, product_id: str):
     _check_platform(platform)
@@ -260,3 +684,32 @@ async def remove_product(platform: str, product_id: str):
 @app.api_route("/health", methods=["GET", "HEAD"], summary="헬스체크")
 async def health():
     return {"status": "ok", "version": app.version}
+@app.get("/api/health")
+async def health_check():
+    return {"status": "ok"}
+
+
+@app.patch("/api/sales/{sale_id}", summary="매물 정보 수정")
+async def update_sale(sale_id: int, body: SaleUpdate):
+    success = db.update_sale_item(sale_id, body.model_dump(exclude_unset=True))
+    if not success:
+        raise HTTPException(status_code=404, detail="매물을 찾을 수 없거나 수정할 내용이 없습니다.")
+    return {"message": "수정 완료"}
+
+
+@app.delete("/api/sales/{sale_id}", summary="매물 삭제")
+async def delete_sale(sale_id: int):
+    success = db.delete_sale_item(sale_id)
+    if not success:
+        raise HTTPException(status_code=404, detail="매물을 찾을 수 없습니다.")
+    return {"message": "삭제 완료"}
+
+
+@app.post("/api/settings/kream-token", summary="KREAM 토큰 저장")
+async def update_kream_token(body: TokenUpdate):
+    from kream_scraper import save_token
+    try:
+        save_token(body.token, body.device_id)
+        return {"message": "토큰 저장 완료"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))

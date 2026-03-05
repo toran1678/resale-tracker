@@ -4,7 +4,7 @@ import time
 from typing import Dict, Any
 from curl_cffi import requests
 
-def get_bunjang_data(keyword: str, max_pages: int = 3) -> Dict[str, Any]:
+def get_bunjang_data(keyword: str, max_pages: int = 50) -> Dict[str, Any]:
     """
     번개장터에서 검색어(모델번호 등)로 상품을 검색하고 통계를 계산합니다.
     - 검색된 결과(최대 max_pages * 50건)를 '하나의 상품'으로 묶습니다.
@@ -42,9 +42,8 @@ def get_bunjang_data(keyword: str, max_pages: int = 3) -> Dict[str, Any]:
             active = [item for item in list_data if str(item.get("status", "")) == "0"]
             all_active_items.extend(active)
             
-            # 상태가 3(판매완료)인 항목은 체결 내역으로 필터링
-            sold = [item for item in list_data if str(item.get("status", "")) == "3"]
-            all_sold_items.extend(sold)
+            # 검색 도구 목적상 '판매중' 매물들도 모두 리서치 대상 내역(sales)에 포함
+            all_sold_items.extend(list_data)
             
             if len(list_data) < 50:
                 break # 마지막 페이지 도달
@@ -95,45 +94,48 @@ def get_bunjang_data(keyword: str, max_pages: int = 3) -> Dict[str, Any]:
             ts = int(item.get("update_time", time.time()))
             dt = datetime.datetime.fromtimestamp(ts)
             
-            diff = now - dt
-            if diff.days > 30:
-                months = diff.days // 30
-                date_str = f"{months}달 전"
-            elif diff.days > 0:
-                date_str = f"{diff.days}일 전"
-            elif diff.seconds >= 3600:
-                hours = diff.seconds // 3600
-                date_str = f"{hours}시간 전"
-            elif diff.seconds >= 60:
-                mins = diff.seconds // 60
-                date_str = f"{mins}분 전"
-            else:
-                date_str = "방금 전"
+            date_str = dt.strftime("%Y-%m-%d")
             
-            recent_sales.append({
-                "sale_date": date_str,
+            # 파는 상태 (status 0: 판매중, 1/2/3 등: 예약/판매완료 등)
+            status_val = str(item.get("status", "0"))
+            
+            sale_data = {
                 "size": "단일/기타", # 번장은 사이즈 규격화 불가
                 "price": p,
                 "fast_delivery": 1, # 번개케어
                 "timestamp": dt.strftime("%Y-%m-%d %H:%M:%S"),
-                "url": f"https://m.bunjang.co.kr/products/{item.get('pid')}"
-            })
+                "url": f"https://m.bunjang.co.kr/products/{item.get('pid')}",
+                "image_url": item.get("product_image", ""),
+                "name": item.get("name") or rep_name
+            }
+            
+            if status_val != "0": # 판매중이 아닌 건 팔린 것으로 취급
+                sale_data["sale_date"] = date_str
+                sale_data["list_date"] = date_str
+            else:
+                sale_data["list_date"] = date_str
+                sale_data["sale_date"] = None
+                
+            recent_sales.append(sale_data)
         except:
             pass
 
     # KREAM 호환 반환 구조
     result = {
         "product_id": keyword,
-        "name": keyword, # 그룹화 목적이므로 검색어 자체를 상품명으로
-        "translated_name": f"[번장] {keyword}", 
+        "name": rep_name,
+        "translated_name": f"[번장] {keyword}",
         "brand": "Bunjang",
         "model_number": keyword,
-        "last_sale_price": int(avg_price),
+        "image_url": all_active_items[0].get("product_image", "") if all_active_items else None,
+        "last_sale_price": real_last_sale_price,
+        "last_price_normal": int(avg_price),
+        "last_price_fast": 0,
         "lowest_ask": lowest_ask,
         "highest_bid": 0,
         "total_sales": len(all_active_items),
         "wish_count": 0,
-        
+
         # 사이즈 패널용 더미 옵션
         "size_options": [
             {
@@ -147,7 +149,7 @@ def get_bunjang_data(keyword: str, max_pages: int = 3) -> Dict[str, Any]:
         ],
         "recent_sales": recent_sales
     }
-    
+
     return result
 
 # CLI 테스트

@@ -9,7 +9,7 @@ def get_now_kst() -> datetime.datetime:
     kst = timezone(timedelta(hours=9))
     return datetime.datetime.now(kst)
 
-def get_joonggonara_data(keyword: str, max_pages: int = 3) -> Dict[str, Any]:
+def get_joonggonara_data(keyword: str, max_pages: int = 50) -> Dict[str, Any]:
     """
     중고나라 v3 검색 API를 이용하여 특정 키워드에 대한 매물 데이터를 수집하고 통계를 계산합니다.
     """
@@ -23,9 +23,13 @@ def get_joonggonara_data(keyword: str, max_pages: int = 3) -> Dict[str, Any]:
     
     all_active_items = []
     all_sold_items = []
+    all_items = [] # 체결 내역 가공을 위해 전체 아이템 보관
     
-    # 여러 페이지 수집
-    for page in range(max_pages):
+    # 🔥 중복 및 불량 데이터 식별을 위한 Set 보관소
+    seen_identifiers = set()
+    
+    # "SALE_Y" 파라미터로 판매중+판매완료 통합 수집 (이중 루프 제거)
+    for page in range(max_pages): 
         payload = {
             "categoryFilter": [{"categoryDepth": 0, "categorySeq": 0}],
             "firstQuantity": 50,
@@ -37,11 +41,11 @@ def get_joonggonara_data(keyword: str, max_pages: int = 3) -> Dict[str, Any]:
             "priceFilter": {"maxPrice": 100000000, "minPrice": 0},
             "quantity": 50,
             "registPeriod": "ALL",
-            "saleYn": "ALL", # 전체(판매중+판매완료) 매물 수집하여 내부에서 분리
-            "sort": "RECENT_SORT", # 최신순
+            "sort": "RECENT_SORT",
+            "searchWord": keyword,
             "filterTypeCheckoutByUser": False,
             "adjustSearchKeyword": True,
-            "searchWord": keyword
+            "saleYn": "SALE_Y" # 이 파라미터 하나로 전체 수집
         }
         
         try:
@@ -51,20 +55,38 @@ def get_joonggonara_data(keyword: str, max_pages: int = 3) -> Dict[str, Any]:
                 break
                 
             data = res.json()
-            list_data = data.get("data", {}).get("items", [])
+            items = data.get("data", {}).get("items", [])
             
-            if not list_data:
+            if not items:
                 break
                 
-            # 판매중(SALE_N) 매물 필터링
-            active = [item for item in list_data if item.get("saleYn") == "SALE_N"]
-            all_active_items.extend(active)
+            # 수집된 아이템을 state 기준으로 즉시 분류
+            for item in items:
+                # 🔥 1. 광고/배너 등 상품이 아닌 데이터 제외
+                if item.get("objectType") != "product":
+                    continue
+                
+                seq = item.get("seq")
+                
+                # 🔥 2. 고유 번호(seq)가 없거나 0인 유령 매물 제외
+                if not seq or seq == 0:
+                    continue
+                    
+                # 🔥 3. 이미 수집한 번호라면 중복 차단
+                if seq in seen_identifiers:
+                    continue
+                
+                # 검문소 통과: 정상 매물이므로 식별자 등록
+                seen_identifiers.add(seq)
+                
+                all_items.append(item)
+                state = item.get("state", -1)
+                if state == 0:
+                    all_active_items.append(item)
+                else: # state 3 등 판매완료 처리
+                    all_sold_items.append(item)
             
-            # 판매완료(SALE_Y) 매물 필터링
-            sold = [item for item in list_data if item.get("saleYn") == "SALE_Y"]
-            all_sold_items.extend(sold)
-            
-            if len(list_data) < 50:
+            if len(items) < 50:
                 break # 마지막 페이지면 종료
                 
         except Exception as e:
@@ -100,49 +122,54 @@ def get_joonggonara_data(keyword: str, max_pages: int = 3) -> Dict[str, Any]:
 
     now = get_now_kst().replace(tzinfo=None) # 계산 편의를 위해 naive로 변경
 
-    # 3. 체결 내역 가공 (실제로 팔린 SALE_Y 데이터만 사용)
+    # 3. 체결 내역 가공 (전체 수집된 all_items를 대상으로 가공)
     recent_sales = []
-    for item in all_sold_items:
+    for item in all_items:
         try:
             p = int(item.get("price", 0))
             if p <= 0: continue
             
             # sortDate 예: "2026-03-01 03:52:58"
-            sort_date_str = item.get("sortDate", "")
+            sort_date_str = item.get("sortDate") or item.get("registDate") or item.get("regDate") or ""
             try:
-                dt = datetime.datetime.strptime(sort_date_str, "%Y-%m-%d %H:%M:%S")
-            except ValueError:
+                if " " in sort_date_str:
+                    dt = datetime.datetime.strptime(sort_date_str, "%Y-%m-%d %H:%M:%S")
+                elif "-" in sort_date_str:
+                    dt = datetime.datetime.strptime(sort_date_str, "%Y-%m-%d")
+                else:
+                    dt = now
+            except:
                 dt = now
                 
-            # 상대적 시간 표현 (방금 전, 1일 전 등)
-            diff = now - dt
-            if diff.days > 30:
-                date_str = f"{diff.days // 30}달 전"
-            elif diff.days > 0:
-                date_str = f"{diff.days}일 전"
-            elif diff.seconds >= 3600:
-                date_str = f"{diff.seconds // 3600}시간 전"
-            elif diff.seconds >= 60:
-                date_str = f"{diff.seconds // 60}분 전"
-            else:
-                date_str = "방금 전"
-                
+            date_str = dt.strftime("%Y-%m-%d")
             seq = item.get("seq", "")
+            state = item.get("state", -1)
             
-            recent_sales.append({
-                "sale_date": date_str,
+            sale_data = {
                 "size": "단일/기타",
                 "price": p,
-                "fast_delivery": 0, # 중고나라는 빠른 배송/검수 여부가 번개케어/KREAM과 다름
+                "fast_delivery": 0,
                 "timestamp": sort_date_str,
-                "url": f"https://web.joongna.com/product/{seq}" if seq else ""
-            })
+                "url": f"https://web.joongna.com/product/{seq}" if seq else "",
+                "image_url": item.get("url", ""),
+                "name": item.get("title") or rep_name
+            }
+            
+            # state 값에 따라 날짜 제어
+            if state == 0: # 판매 중
+                sale_data["list_date"] = date_str
+                sale_data["sale_date"] = None
+            else: # 판매 완료 (state == 3 등)
+                sale_data["list_date"] = date_str
+                sale_data["sale_date"] = date_str
+                
+            recent_sales.append(sale_data)
         except Exception as e:
             continue
 
-    # KREAM 호환 반환 구조
+    # 공통 반환 구조
     result = {
-        "id": keyword, # 식별용 ID
+        "id": keyword,
         "name": f"[중나] {rep_name}",
         "translated_name": f"[중나] {keyword}",
         "brand": "JOONGGONARA",
@@ -150,12 +177,13 @@ def get_joonggonara_data(keyword: str, max_pages: int = 3) -> Dict[str, Any]:
         "release_date": None,
         "original_price": 0,
         "model_number": keyword,
-        "last_sale_price": int(avg_price),
+        "image_url": all_active_items[0].get("image", all_active_items[0].get("url", None)) if all_active_items else None,
+        "last_sale_price": real_last_sale_price,
         "last_price_normal": int(avg_price),
         "last_price_fast": 0,
         "lowest_ask": lowest_ask,
         "highest_bid": 0,
-        "total_sales": len(prices),
+        "total_sales": len(prices), # 현재 판매중인 매물 수로 유지
         "change_value": 0,
         "change_percentage": 0.0,
         "price_premium": 0,
@@ -173,7 +201,8 @@ if __name__ == "__main__":
     data = get_joonggonara_data("닌텐도", max_pages=1)
     # 디버깅 용 출력
     print(f"상품명: {data['name']}")
-    print(f"평균호가: {data['last_sale_price']}원, 최저가: {data['lowest_ask']}원")
-    print(f"총 매물 건수: {data['total_sales']}건")
+    print(f"평균호가: {data['last_price_normal']}원, 최저가: {data['lowest_ask']}원")
+    print(f"총 매물 건수(판매중): {data['total_sales']}건")
     if data['recent_sales']:
-        print(f"최근 매물: {data['recent_sales'][0]['sale_date']} / {data['recent_sales'][0]['price']}원")
+        print(f"최근 매물: 등록일 {data['recent_sales'][0]['list_date']} / 체결일 {data['recent_sales'][0]['sale_date']} / {data['recent_sales'][0]['price']}원")
+        
