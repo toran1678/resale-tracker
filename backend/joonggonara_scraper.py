@@ -146,6 +146,7 @@ def get_joonggonara_data(keyword: str, max_pages: int = 50) -> Dict[str, Any]:
             state = item.get("state", -1)
             
             sale_data = {
+                "product_id": str(seq),
                 "size": "단일/기타",
                 "price": p,
                 "fast_delivery": 0,

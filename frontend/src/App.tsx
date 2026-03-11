@@ -30,7 +30,17 @@ interface ProjectStats {
   sales_7d: number
   sales_30d: number
   sales_90d: number
+  size_distribution: {
+    overall: Record<string, number>
+    by_platform: Record<string, Record<string, number>>
+  }
+  trend_stats: {
+    sales: Record<string, Record<string, number>>
+    listings: Record<string, Record<string, number>>
+  }
 }
+
+type Timeframe = '7d' | '30d' | '90d';
 
 interface ProjectItemResult {
   platform: string
@@ -140,6 +150,42 @@ function ToastContainer({ toasts }: { toasts: Toast[] }) {
       {toasts.map(t => (
         <div key={t.id} className={`toast toast-${t.type}`}>{t.message}</div>
       ))}
+    </div>
+  )
+}
+
+function ConfirmModal({ 
+  message, 
+  title = "확인", 
+  confirmText = "삭제", 
+  onConfirm, 
+  onCancel 
+}: { 
+  message: string, 
+  title?: string, 
+  confirmText?: string, 
+  onConfirm: () => void, 
+  onCancel: () => void 
+}) {
+  return (
+    <div className="modal-overlay" onClick={onCancel} style={{ zIndex: 11000 }}>
+      <div className="modal-content glass-card" style={{ maxWidth: 400, padding: 0 }} onClick={e => e.stopPropagation()}>
+        <div className="modal-header">
+          <div style={{ fontWeight: 600 }}>{title}</div>
+          <button className="back-btn" onClick={onCancel}><IconX /></button>
+        </div>
+        <div className="modal-body" style={{ padding: '24px 20px' }}>
+          <p style={{ margin: 0, fontSize: 14, color: 'var(--text-primary)', lineHeight: 1.5 }}>
+            {message}
+          </p>
+        </div>
+        <div className="modal-footer">
+          <button className="btn btn-secondary" onClick={onCancel}>취소</button>
+          <button className="btn btn-primary" onClick={onConfirm} style={{ background: 'var(--red)', borderColor: 'var(--red)' }}>
+            {confirmText}
+          </button>
+        </div>
+      </div>
     </div>
   )
 }
@@ -327,8 +373,10 @@ function KreamTokenModal({ onSave, onCancel, addToast }: {
           <div className="settings-guide">
             <strong>토큰 획득 방법:</strong><br/>
             1. KREAM 로그인 후 개발자 도구(F12) 열기<br/>
-            2. Network 탭에서 API 요청 하나 클릭<br/>
-            3. Request Headers 내 'Authorization: Bearer ...' 값 복사
+            2. Network 탭에서 `items` 검색<br/>
+            3. `items?screen...` 으로 되어있는 것 클릭<br/>
+            4. Headers에서 조금 내리면 <code>Authorization: Bearer</code> 하단에 긴 텍스트 복사 붙여넣기<br/>
+            5. 디바이스 ID는 더 밑에 내리면 <code>X-Kream-Device-Id: web;값...</code> 복사 붙여넣기
           </div>
           <div style={{ fontSize: 13, marginBottom: 8, color: 'var(--text-secondary)' }}>Bearer 토큰 또는 Authorization 헤더 전체 입력</div>
           <textarea 
@@ -394,6 +442,9 @@ function ProjectDetail({ project, onBack, addToast, onOpenTokenModal }: {
   const [stats, setStats] = useState<ProjectStats | null>(null)
   
   const [sortConfig, setSortConfig] = useState<{ key: keyof ProjectItemResult, direction: 'asc' | 'desc' } | null>(null)
+  
+  // 삭제 확인 모달 상태
+  const [deleteDataTarget, setDeleteDataTarget] = useState<number | null>(null)
   
   // 페이지네이션 상태
   const [currentPage, setCurrentPage] = useState(1)
@@ -511,8 +562,15 @@ function ProjectDetail({ project, onBack, addToast, onOpenTokenModal }: {
 
   const handleDeleteSale = async (e: React.MouseEvent, saleId: number) => {
     e.stopPropagation()
-    if (!confirm('이 매물 데이터를 삭제하시겠습니까?')) return
-    
+    e.preventDefault()
+    setDeleteDataTarget(saleId)
+  }
+
+  const executeDeleteSale = async () => {
+    if (deleteDataTarget === null) return
+    const saleId = deleteDataTarget
+    setDeleteDataTarget(null)
+
     // 낙관적 업데이트
     const original = [...products]
     setProducts(prev => prev.filter(p => p.sale_id !== saleId))
@@ -616,36 +674,120 @@ function ProjectDetail({ project, onBack, addToast, onOpenTokenModal }: {
     return <IconSort active={active} direction={active ? sortConfig?.direction : undefined} />
   }
 
+  // 플랫폼별 전용 컬러맵
+  const PLATFORM_COLORS: Record<string, string> = {
+    'kream': '#48bfff',       // 라이트 블루
+    'bunjang': '#ef4444',     // 레드
+    'joonggonara': '#10b981', // 그린
+    'gugus': '#6c63ff',       // 퍼플
+    'fruits': '#f59e0b',      // 옐로우
+    'overall': '#94a3b8'      // 기본/전체
+  }
+
+  const chartPlatforms = stats?.platform_distribution.map(s => s.platform.toLowerCase()) || []
+
   // 차트 데이터 준비
   const doughnutData = {
     labels: stats?.platform_distribution.map(s => s.platform.toUpperCase()) || [],
     datasets: [{
       label: '매물 수',
       data: stats?.platform_distribution.map(s => s.count) || [],
-      backgroundColor: [
-        'rgba(108, 99, 255, 0.8)', // accent
-        'rgba(72, 191, 255, 0.8)', // blue
-        'rgba(45, 217, 138, 0.8)', // green
-        'rgba(255, 209, 102, 0.8)', // yellow
-        'rgba(255, 95, 109, 0.8)',  // red
-      ],
+      backgroundColor: chartPlatforms.map(p => PLATFORM_COLORS[p] || PLATFORM_COLORS.overall),
       hoverOffset: 15,
       borderWidth: 0,
     }]
   }
 
-  const barData = {
-    labels: stats?.platform_distribution.map(s => s.platform.toUpperCase()) || [],
-    datasets: [{
-      label: '평균 가격 (원)',
-      data: stats?.platform_distribution.map(s => s.avg_price) || [],
-      backgroundColor: 'rgba(108, 99, 255, 0.5)',
-      borderColor: '#6c63ff',
-      borderWidth: 1,
-      borderRadius: 8,
-      borderSkipped: false as const,
-    }]
-  }
+
+  const [selectedSizePlatform, setSelectedSizePlatform] = useState<string>('overall')
+
+  const sizeChartData = useMemo(() => {
+    if (!stats) return { labels: [], datasets: [] };
+    
+    const dist = selectedSizePlatform === 'overall' 
+      ? stats.size_distribution.overall 
+      : (stats.size_distribution.by_platform[selectedSizePlatform] || {});
+    
+    // 사이즈 정렬 (숫자형은 오름차순, 나머지는 그대로)
+    const labels = Object.keys(dist).sort((a, b) => {
+      const aNum = parseInt(a);
+      const bNum = parseInt(b);
+      if (!isNaN(aNum) && !isNaN(bNum)) return aNum - bNum;
+      return a.localeCompare(b);
+    });
+
+    return {
+      labels,
+      datasets: [{
+        label: '매물 수',
+        data: labels.map(l => dist[l]),
+        backgroundColor: (PLATFORM_COLORS[selectedSizePlatform] || PLATFORM_COLORS.overall) + '80',
+        borderColor: PLATFORM_COLORS[selectedSizePlatform] || PLATFORM_COLORS.overall,
+        borderWidth: 1,
+        borderRadius: 6,
+      }]
+    };
+  }, [stats, selectedSizePlatform]);
+
+  const [selectedTimeframe, setSelectedTimeframe] = useState<Timeframe>('7d')
+
+  const priceTrendData = useMemo(() => {
+    if (!stats) return { labels: [], datasets: [] };
+    // backend에서 새로 보내주는 trend_stats.avg_prices 사용 (없으면 빈 객체)
+    const dataMap = (stats.trend_stats as any).avg_prices?.[selectedTimeframe] || {};
+    const labels = Object.keys(dataMap).map(l => l.toUpperCase());
+    
+    // 플랫폼별 고정 색상 적용
+    const backgroundColors = labels.map(l => (PLATFORM_COLORS[l.toLowerCase()] || PLATFORM_COLORS.overall) + '80');
+    const borderColors = labels.map(l => PLATFORM_COLORS[l.toLowerCase()] || PLATFORM_COLORS.overall);
+
+    return {
+      labels,
+      datasets: [{
+        label: '평균 가격 (원)',
+        data: Object.values(dataMap),
+        backgroundColor: backgroundColors,
+        borderColor: borderColors,
+        borderWidth: 1,
+        borderRadius: 8,
+        borderSkipped: false as const,
+      }]
+    };
+  }, [stats, selectedTimeframe]);
+
+  const salesTrendData = useMemo(() => {
+    if (!stats) return { labels: [], datasets: [] };
+    const dataMap = stats.trend_stats.sales[selectedTimeframe] || {};
+    const labels = Object.keys(dataMap).map(l => l.toUpperCase());
+    return {
+      labels,
+      datasets: [{
+        label: '체결 수',
+        data: Object.values(dataMap),
+        backgroundColor: labels.map(l => (PLATFORM_COLORS[l.toLowerCase()] || PLATFORM_COLORS.overall) + '80'),
+        borderColor: labels.map(l => PLATFORM_COLORS[l.toLowerCase()] || PLATFORM_COLORS.overall),
+        borderWidth: 1,
+        borderRadius: 6,
+      }]
+    };
+  }, [stats, selectedTimeframe]);
+
+  const listingsTrendData = useMemo(() => {
+    if (!stats) return { labels: [], datasets: [] };
+    const dataMap = stats.trend_stats.listings[selectedTimeframe] || {};
+    const labels = Object.keys(dataMap).map(l => l.toUpperCase());
+    return {
+      labels,
+      datasets: [{
+        label: '등록 수',
+        data: Object.values(dataMap),
+        backgroundColor: labels.map(l => (PLATFORM_COLORS[l.toLowerCase()] || PLATFORM_COLORS.overall) + '80'),
+        borderColor: labels.map(l => PLATFORM_COLORS[l.toLowerCase()] || PLATFORM_COLORS.overall),
+        borderWidth: 1,
+        borderRadius: 6,
+      }]
+    };
+  }, [stats, selectedTimeframe]);
 
   return (
     <div className="content">
@@ -687,42 +829,140 @@ function ProjectDetail({ project, onBack, addToast, onOpenTokenModal }: {
         <>
           {showDashboard && stats ? (
             <div className="dashboard-view">
-              <div className="stats-grid">
-                <div className="stat-card glass-card stagger-1">
-                  <div className="stat-label">최근 7일 판매 수</div>
-                  <div className="stat-value large gradient-text">{fmtNum(stats.sales_7d)}건</div>
+              <div className="dashboard-header">
+                <div>
+                  <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 4 }}>리서치 통계 대시보드</div>
+                  <div className="project-detail-title gradient-text">{project.name}</div>
                 </div>
-                <div className="stat-card glass-card stagger-2">
-                  <div className="stat-label">최근 30일 판매 수</div>
-                  <div className="stat-value large gradient-text">{fmtNum(stats.sales_30d)}건</div>
-                </div>
-                <div className="stat-card glass-card stagger-3">
-                  <div className="stat-label">최근 90일 판매 수</div>
-                  <div className="stat-value large gradient-text">{fmtNum(stats.sales_90d)}건</div>
-                </div>
-                <div className="stat-card glass-card stagger-4">
-                  <div className="stat-label">전체 수집 매물</div>
-                  <div className="stat-value large" style={{ color: 'var(--blue)' }}>{fmtNum(products.length)}건</div>
+                
+                <div style={{ display: 'flex', gap: 24, background: 'var(--bg-surface)', padding: '8px 20px', borderRadius: 16, border: '1px solid var(--border-light)', boxShadow: 'var(--shadow-sm)', alignItems: 'center' }}>
+                  {/* 통합 7일/30일/90일 버튼 */}
+                  <div style={{ display: 'flex', background: 'rgba(148, 163, 184, 0.1)', padding: 3, borderRadius: 10, marginRight: 8 }}>
+                    {(['7d', '30d', '90d'] as const).map(tf => (
+                      <button 
+                        key={tf}
+                        onClick={() => setSelectedTimeframe(tf)}
+                        style={{
+                          padding: '6px 12px',
+                          borderRadius: '7px',
+                          fontSize: '12px',
+                          fontWeight: 600,
+                          border: 'none',
+                          background: selectedTimeframe === tf ? 'var(--bg-surface)' : 'transparent',
+                          color: selectedTimeframe === tf ? 'var(--accent)' : 'var(--text-muted)',
+                          boxShadow: selectedTimeframe === tf ? 'var(--shadow-sm)' : 'none',
+                          cursor: 'pointer',
+                          transition: 'all 0.2s'
+                        }}
+                      >
+                        {tf === '7d' ? '7일' : (tf === '30d' ? '30일' : '90일')}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="stat-item">
+                    <div className="stat-label" style={{ marginBottom: 2 }}>7일 판매</div>
+                    <div className="stat-value" style={{ fontSize: 18 }}>{fmtNum(stats.sales_7d)}<span style={{ fontSize: 12, marginLeft: 2 }}>건</span></div>
+                  </div>
+                  <div className="stat-item">
+                    <div className="stat-label" style={{ marginBottom: 2 }}>30일 판매</div>
+                    <div className="stat-value" style={{ fontSize: 18 }}>{fmtNum(stats.sales_30d)}<span style={{ fontSize: 12, marginLeft: 2 }}>건</span></div>
+                  </div>
                 </div>
               </div>
 
               <div className="dashboard-grid">
+                {/* 1열: 플랫폼별 평균 가격 */}
+                <div className="card glass-card stagger-1">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 15 }}>
+                    <div className="chart-title" style={{ marginBottom: 0 }}>플랫폼별 평균 가격</div>
+                  </div>
+                  <div style={{ height: '240px', width: '100%', overflow: 'hidden' }}>
+                    <Bar 
+                      data={priceTrendData} 
+                      options={{ 
+                        maintainAspectRatio: false,
+                        responsive: true,
+                        plugins: { 
+                          legend: { display: false },
+                          tooltip: { backgroundColor: 'rgba(15, 17, 26, 0.9)', padding: 10, cornerRadius: 8 }
+                        },
+                        scales: { 
+                          x: { ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { display: false } },
+                          y: { 
+                            ticks: { 
+                              color: '#94a3b8', 
+                              font: { size: 9 },
+                              callback: (v) => (v as number).toLocaleString() + '원'
+                            },
+                            grid: { color: 'rgba(148, 163, 184, 0.1)' }
+                          }
+                        }
+                      }} 
+                    />
+                  </div>
+                </div>
+
+                {/* 2열: 체결 수 트렌드 */}
                 <div className="card glass-card stagger-2">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 15 }}>
+                    <div className="chart-title" style={{ marginBottom: 0 }}>플랫폼별 체결 수</div>
+                  </div>
+                  <div style={{ height: '240px', width: '100%', overflow: 'hidden' }}>
+                    <Bar 
+                      data={salesTrendData} 
+                      options={{ 
+                        maintainAspectRatio: false,
+                        responsive: true,
+                        plugins: { legend: { display: false } },
+                        scales: { 
+                          y: { beginAtZero: true, ticks: { color: '#94a3b8', stepSize: 1, font: { size: 9 } }, grid: { color: 'rgba(148, 163, 184, 0.1)' } },
+                          x: { ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { display: false } }
+                        }
+                      }} 
+                    />
+                  </div>
+                </div>
+
+                {/* 3열: 등록 수 트렌드 */}
+                <div className="card glass-card stagger-3">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 15 }}>
+                    <div className="chart-title" style={{ marginBottom: 0 }}>플랫폼별 등록 수</div>
+                  </div>
+                  <div style={{ height: '240px', width: '100%', overflow: 'hidden' }}>
+                    <Bar 
+                      data={listingsTrendData} 
+                      options={{ 
+                        maintainAspectRatio: false,
+                        responsive: true,
+                        plugins: { legend: { display: false } },
+                        scales: { 
+                          y: { beginAtZero: true, ticks: { color: '#94a3b8', stepSize: 1, font: { size: 9 } }, grid: { color: 'rgba(148, 163, 184, 0.1)' } },
+                          x: { ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { display: false } }
+                        }
+                      }} 
+                    />
+                  </div>
+                </div>
+
+                {/* 4열: 플랫폼 분포 */}
+                <div className="card glass-card stagger-4">
                   <div className="chart-title">플랫폼별 매물 비중</div>
-                  <div style={{ height: '280px', display: 'flex', justifyContent: 'center' }}>
+                  <div style={{ height: '240px', display: 'flex', justifyContent: 'center', width: '100%', overflow: 'hidden' }}>
                     <Doughnut 
                       data={doughnutData} 
                       options={{ 
                         maintainAspectRatio: false,
+                        responsive: true,
                         cutout: '75%',
                         plugins: { 
                           legend: { 
                             position: 'bottom', 
                             labels: { 
                               color: '#94a3b8',
-                              padding: 20,
+                              padding: 15,
                               usePointStyle: true,
-                              font: { size: 11, family: 'Inter' }
+                              font: { size: 10, family: 'Inter' }
                             } 
                           } 
                         } 
@@ -730,37 +970,48 @@ function ProjectDetail({ project, onBack, addToast, onOpenTokenModal }: {
                     />
                   </div>
                 </div>
-                <div className="card glass-card stagger-3">
-                  <div className="chart-title">플랫폼별 평균 가격 비교</div>
-                  <div style={{ height: '280px' }}>
+
+                {/* 5열: 사이즈 분포 */}
+                <div className="card glass-card stagger-5">
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 15 }}>
+                    <div className="chart-title" style={{ marginBottom: 0 }}>사이즈별 매물 분포</div>
+                    <div className="platform-filter-pills" style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                      {['overall', 'bunjang', 'joonggonara', 'kream', 'gugus', 'fruits'].map(p => {
+                        const hasData = p === 'overall' || (stats.size_distribution.by_platform[p] && Object.keys(stats.size_distribution.by_platform[p]).length > 0);
+                        if (!hasData) return null;
+                        return (
+                          <button 
+                            key={p}
+                            className={`pill-btn ${selectedSizePlatform === p ? 'active' : ''}`}
+                            onClick={() => setSelectedSizePlatform(p)}
+                            style={{
+                              padding: '2px 8px',
+                              borderRadius: '20px',
+                              fontSize: '9px',
+                              fontWeight: 600,
+                              border: '1px solid var(--border)',
+                              background: selectedSizePlatform === p ? 'var(--accent)' : 'transparent',
+                              color: selectedSizePlatform === p ? '#fff' : 'var(--text-muted)',
+                              cursor: 'pointer',
+                              whiteSpace: 'nowrap'
+                            }}
+                          >
+                            {p === 'overall' ? '전체' : (p === 'bunjang' ? '번장' : (p === 'joonggonara' ? '중나' : p.toUpperCase()))}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div style={{ height: '240px', width: '100%', overflow: 'hidden' }}>
                     <Bar 
-                      data={barData} 
+                      data={sizeChartData} 
                       options={{ 
                         maintainAspectRatio: false,
-                        indexAxis: 'y' as const,
-                        plugins: { 
-                          legend: { display: false },
-                          tooltip: {
-                            backgroundColor: 'rgba(15, 17, 26, 0.9)',
-                            padding: 12,
-                            titleFont: { size: 13 },
-                            bodyFont: { size: 12 },
-                            cornerRadius: 8,
-                            displayColors: false
-                          }
-                        },
+                        responsive: true,
+                        plugins: { legend: { display: false } },
                         scales: { 
-                          y: { 
-                            ticks: { color: '#94a3b8', font: { size: 11 } }, 
-                            grid: { display: false } 
-                          },
-                          x: { 
-                            ticks: { 
-                              color: '#94a3b8',
-                              callback: (v) => v.toLocaleString() + '원'
-                            },
-                            grid: { color: 'rgba(148, 163, 184, 0.1)' }
-                          }
+                          y: { beginAtZero: true, ticks: { color: '#94a3b8', stepSize: 1, font: { size: 9 } }, grid: { color: 'rgba(148, 163, 184, 0.1)' } },
+                          x: { ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { display: false } }
                         }
                       }} 
                     />
@@ -1009,12 +1260,28 @@ function ProjectDetail({ project, onBack, addToast, onOpenTokenModal }: {
                 </table>
               </div>
 
-              {/* 페이지네이션 UI */}
+              {/* 페이지네이션 UI (고정형 플로팅) */}
               {totalPages > 1 && (
-                <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '12px', marginTop: '24px', paddingBottom: '40px' }}>
-                  <button className="btn btn-secondary" disabled={currentPage === 1} onClick={() => setCurrentPage(p => p - 1)} style={{ padding: '4px 12px' }}>이전</button>
-                  <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-secondary)' }}>{currentPage} / {totalPages} 페이지</span>
-                  <button className="btn btn-secondary" disabled={currentPage === totalPages} onClick={() => setCurrentPage(p => p + 1)} style={{ padding: '4px 12px' }}>다음</button>
+                <div className="sticky-pagination">
+                  <button 
+                    className="btn btn-secondary" 
+                    disabled={currentPage === 1} 
+                    onClick={() => setCurrentPage(p => p - 1)} 
+                    style={{ padding: '4px 12px', height: 32, borderRadius: 16 }}
+                  >
+                    이전
+                  </button>
+                  <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)', minWidth: 80, textAlign: 'center' }}>
+                    {currentPage} / {totalPages}
+                  </span>
+                  <button 
+                    className="btn btn-secondary" 
+                    disabled={currentPage === totalPages} 
+                    onClick={() => setCurrentPage(p => p + 1)} 
+                    style={{ padding: '4px 12px', height: 32, borderRadius: 16 }}
+                  >
+                    다음
+                  </button>
                 </div>
               )}
             </>
@@ -1028,6 +1295,16 @@ function ProjectDetail({ project, onBack, addToast, onOpenTokenModal }: {
           projectKeyword={project.keyword}
           onConfirm={handleCommit}
           onCancel={() => { setShowPreview(false); setPreviewData(null); }}
+        />
+      )}
+
+      {deleteDataTarget !== null && (
+        <ConfirmModal 
+          title="데이터 삭제"
+          message="이 매물 데이터를 정말 삭제하시겠습니까?"
+          confirmText="삭제하기"
+          onConfirm={executeDeleteSale}
+          onCancel={() => setDeleteDataTarget(null)}
         />
       )}
     </div>
@@ -1047,6 +1324,18 @@ export default function App() {
   const [submitting, setSubmitting] = useState(false)
   const [selectedProject, setSelectedProject] = useState<ProjectSummary | null>(null)
   const [showTokenModal, setShowTokenModal] = useState(false)
+  
+  // 프로젝트 삭제 모달 상태
+  const [deleteProjectTarget, setDeleteProjectTarget] = useState<{ id: number, name: string } | null>(null)
+
+  // 정렬 및 페이지네이션 상태
+  const [currentPage, setCurrentPage] = useState(1)
+  const [sortConfig, setSortConfig] = useState<{ key: keyof ProjectSummary; direction: 'asc' | 'desc' } | null>({
+    key: 'name',
+    direction: 'asc'
+  })
+
+  const ITEMS_PER_PAGE = 10
 
   const addToast = useCallback((message: string, type: Toast['type'] = 'info') => {
     const id = ++toastIdRef.current
@@ -1088,9 +1377,58 @@ export default function App() {
     }
   }
 
+  // 정렬된 프로젝트 목록
+  const sortedProjects = useMemo(() => {
+    let sortable = [...projects]
+    if (sortConfig !== null) {
+      sortable.sort((a, b) => {
+        const aVal = a[sortConfig.key]
+        const bVal = b[sortConfig.key]
+        if (aVal === null || aVal === undefined) return 1
+        if (bVal === null || bVal === undefined) return -1
+        
+        if (aVal < bVal) return sortConfig.direction === 'asc' ? -1 : 1
+        if (aVal > bVal) return sortConfig.direction === 'asc' ? 1 : -1
+        return 0
+      })
+    }
+    return sortable
+  }, [projects, sortConfig])
+
+  // 페이지네이션된 프로젝트 목록
+  const paginatedProjects = useMemo(() => {
+    const start = (currentPage - 1) * ITEMS_PER_PAGE
+    return sortedProjects.slice(start, start + ITEMS_PER_PAGE)
+  }, [sortedProjects, currentPage])
+
+  const totalPages = Math.ceil(sortedProjects.length / ITEMS_PER_PAGE)
+
+  const requestSort = (key: keyof ProjectSummary) => {
+    let direction: 'asc' | 'desc' = 'asc'
+    if (sortConfig && sortConfig.key === key && sortConfig.direction === 'asc') {
+      direction = 'desc'
+    }
+    setSortConfig({ key, direction })
+    setCurrentPage(1) // 정렬 시 1페이지로 이동
+  }
+
+  const SortIcon = ({ k }: { k: keyof ProjectSummary }) => {
+    const active = sortConfig?.key === k
+    if (!active) return <span style={{ opacity: 0.3, marginLeft: 4 }}>↕</span>
+    return <span style={{ marginLeft: 4, color: 'var(--accent)' }}>{sortConfig.direction === 'asc' ? '↑' : '↓'}</span>
+  }
+
   const deleteProject = async (e: React.MouseEvent, id: number, name: string) => {
     e.stopPropagation()
-    if (!confirm(`"${name}" 프로젝트를 삭제할까요?`)) return
+    e.preventDefault()
+    setDeleteProjectTarget({ id, name })
+  }
+
+  const executeDeleteProject = async () => {
+    if (!deleteProjectTarget) return
+    const { id } = deleteProjectTarget
+    setDeleteProjectTarget(null)
+
     try {
       await apiFetch(`/api/projects/${id}`, { method: 'DELETE' })
       addToast('삭제 완료', 'success')
@@ -1139,63 +1477,103 @@ export default function App() {
         />
       ) : (
         <div className="content">
-          <div style={{ marginBottom: 24, fontSize: 20, fontWeight: 600 }}>내 리서치 프로젝트</div>
           {loading ? (
             <div className="spinner" style={{ margin: '40px auto' }} />
-          ) : projects.length === 0 ? (
+          ) : sortedProjects.length === 0 ? (
             <div style={{ textAlign: 'center', marginTop: 100, color: 'var(--text-muted)' }}>
               생성된 프로젝트가 없습니다. 우측 상단에서 상품명으로 시작해보세요.
             </div>
           ) : (
-            <div className="table-container">
-              <table>
-                <thead>
-                  <tr>
-                    <th>프로젝트명</th>
-                    <th>키워드</th>
-                    <th style={{ textAlign: 'center' }}>총 매물 수</th>
-                    <th style={{ textAlign: 'center' }}>수집 상태</th>
-                    <th style={{ textAlign: 'center' }}>최근 수집 / 생성일</th>
-                    <th style={{ textAlign: 'right', width: 80 }}>관리</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {projects.map(p => (
-                    <tr 
-                      key={p.id} 
-                      className="clickable-row" 
-                      onClick={() => setSelectedProject(p)}
-                      style={{ cursor: 'pointer' }}
-                    >
-                      <td style={{ fontWeight: 600, fontSize: 14 }}>{p.name}</td>
-                      <td style={{ color: 'var(--text-secondary)' }}>{p.keyword}</td>
-                      <td style={{ textAlign: 'center', fontWeight: 'bold', color: 'var(--text-primary)' }}>
-                        {fmtNum(p.product_count)}건
-                      </td>
-                      <td style={{ textAlign: 'center' }}>
-                        {p.platform_count > 0 ? (
-                          <span style={{ color: 'var(--accent)' }}>{p.platform_count}개 플랫폼 완료</span>
-                        ) : (
-                          <span style={{ color: 'var(--red)' }}>수집 전</span>
-                        )}
-                      </td>
-                      <td style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
-                        {p.last_collected ? p.last_collected.slice(2, 16) : p.created_at.slice(2, 16)}
-                      </td>
-                      <td style={{ textAlign: 'right' }}>
-                          <button 
-                            className="btn btn-secondary" 
-                            style={{ padding: '0px 8px', height: 28, fontSize: 13, display: 'flex', alignItems: 'center', gap: 4 }}
-                            onClick={(e) => deleteProject(e, p.id, p.name)}
-                          >
-                            <IconTrash /> 삭제
-                          </button>
-                      </td>
+            <>
+              <div className="table-container" style={{ borderRadius: 16, overflow: 'hidden', boxShadow: '0 4px 12px rgba(0,0,0,0.05)', border: '1px solid var(--border-light)' }}>
+                <table style={{ borderCollapse: 'separate', borderSpacing: 0, tableLayout: 'fixed', width: '100%' }}>
+                  <thead style={{ background: 'var(--bg-surface)' }}>
+                    <tr>
+                      <th onClick={() => requestSort('name')} style={{ cursor: 'pointer', padding: '16px 20px', fontSize: 13, width: '25%' }}>
+                        프로젝트명 <SortIcon k="name" />
+                      </th>
+                      <th onClick={() => requestSort('keyword')} style={{ cursor: 'pointer', padding: '16px 20px', fontSize: 13, width: '20%' }}>
+                        키워드 <SortIcon k="keyword" />
+                      </th>
+                      <th onClick={() => requestSort('product_count')} style={{ cursor: 'pointer', textAlign: 'center', padding: '16px 20px', fontSize: 13, width: '15%' }}>
+                        총 매물 수 <SortIcon k="product_count" />
+                      </th>
+                      <th style={{ textAlign: 'center', padding: '16px 20px', fontSize: 13, width: '20%' }}>수집 상태</th>
+                      <th onClick={() => requestSort('created_at')} style={{ cursor: 'pointer', textAlign: 'center', padding: '16px 20px', fontSize: 13, width: '15%' }}>
+                        수집/생성일 <SortIcon k="created_at" />
+                      </th>
+                      <th style={{ textAlign: 'right', width: 100, padding: '16px 20px' }}>관리</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody style={{ background: '#fff' }}>
+                    {paginatedProjects.map(p => (
+                      <tr 
+                        key={p.id} 
+                        className="clickable-row" 
+                        onClick={() => setSelectedProject(p)}
+                        style={{ cursor: 'pointer', transition: 'background 0.2s' }}
+                      >
+                        <td style={{ fontWeight: 600, fontSize: 14, padding: '16px 20px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</td>
+                        <td style={{ color: 'var(--text-secondary)', padding: '16px 20px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.keyword}</td>
+                        <td style={{ textAlign: 'center', padding: '16px 20px' }}>
+                          <span style={{ fontWeight: 700, color: 'var(--accent)', background: 'rgba(72, 191, 255, 0.1)', padding: '4px 10px', borderRadius: 20, fontSize: 12 }}>
+                            {fmtNum(p.product_count)}건
+                          </span>
+                        </td>
+                        <td style={{ textAlign: 'center', padding: '16px 20px' }}>
+                          {p.platform_count > 0 ? (
+                            <span style={{ color: '#10b981', background: 'rgba(16, 185, 129, 0.1)', padding: '4px 12px', borderRadius: 20, fontSize: 12, fontWeight: 600 }}>
+                              {p.platform_count}개 플랫폼 완료
+                            </span>
+                          ) : (
+                            <span style={{ color: '#ef4444', background: 'rgba(239, 68, 68, 0.1)', padding: '4px 12px', borderRadius: 20, fontSize: 12, fontWeight: 600 }}>
+                              수집 전
+                            </span>
+                          )}
+                        </td>
+                        <td style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '16px 20px', fontSize: 13 }}>
+                          {p.last_collected ? p.last_collected.slice(2, 16) : p.created_at.slice(2, 16)}
+                        </td>
+                        <td style={{ textAlign: 'right', padding: '16px 20px' }}>
+                            <button 
+                              className="btn btn-secondary" 
+                              style={{ padding: '0px 8px', height: 28, fontSize: 12, display: 'flex', alignItems: 'center', gap: 4, borderRadius: 8, border: '1px solid #fee2e2', color: '#ef4444' }}
+                              onClick={(e) => deleteProject(e, p.id, p.name)}
+                            >
+                              <IconTrash /> 삭제
+                            </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* 페이지네이션 UI (고정형 플로팅) */}
+              {totalPages > 1 && (
+                <div className="sticky-pagination">
+                  <button 
+                    className="btn btn-secondary" 
+                    disabled={currentPage === 1} 
+                    onClick={() => setCurrentPage(p => p - 1)} 
+                    style={{ padding: '4px 12px', height: 32, borderRadius: 16 }}
+                  >
+                    이전
+                  </button>
+                  <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)', minWidth: 80, textAlign: 'center' }}>
+                    {currentPage} / {totalPages}
+                  </span>
+                  <button 
+                    className="btn btn-secondary" 
+                    disabled={currentPage === totalPages} 
+                    onClick={() => setCurrentPage(p => p + 1)} 
+                    style={{ padding: '4px 12px', height: 32, borderRadius: 16 }}
+                  >
+                    다음
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </div>
       )}
@@ -1205,6 +1583,16 @@ export default function App() {
           onSave={() => setShowTokenModal(false)} 
           onCancel={() => setShowTokenModal(false)}
           addToast={addToast}
+        />
+      )}
+
+      {deleteProjectTarget && (
+        <ConfirmModal 
+          title="프로젝트 삭제"
+          message={`"${deleteProjectTarget.name}" 프로젝트를 정말로 삭제하시겠습니까? 관련 데이터가 모두 지워집니다.`}
+          confirmText="프로젝트 삭제"
+          onConfirm={executeDeleteProject}
+          onCancel={() => setDeleteProjectTarget(null)}
         />
       )}
 

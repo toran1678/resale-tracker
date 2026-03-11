@@ -100,6 +100,7 @@ def get_bunjang_data(keyword: str, max_pages: int = 50) -> Dict[str, Any]:
             status_val = str(item.get("status", "0"))
             
             sale_data = {
+                "product_id": str(item.get("pid")),
                 "size": "단일/기타", # 번장은 사이즈 규격화 불가
                 "price": p,
                 "fast_delivery": 1, # 번개케어

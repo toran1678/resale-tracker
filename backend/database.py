@@ -24,6 +24,36 @@ def today_kst_str() -> str:
     return datetime.now(KST).strftime("%Y-%m-%d")
 
 
+def normalize_size(size_str: Optional[str]) -> str:
+    """사이즈 문자열을 정규화한다 (XS/S/M/L, 230/240, 1/2/3 등)."""
+    if not size_str:
+        return "N/A"
+    
+    s = size_str.strip().upper()
+    
+    # 1. 신발/숫자 사이즈 (예: 260, 265, 270)
+    import re
+    numeric_match = re.search(r'(\d{2,3})', s)
+    if numeric_match:
+        return numeric_match.group(1)
+    
+    # 2. 의류 알파벳 사이즈 (XS, S, M, L, XL, XXL, XXXL)
+    alpha_sizes = ["XXXL", "XXL", "XL", "L", "M", "S", "XS"]
+    for sz in alpha_sizes:
+        if sz in s:
+            return sz
+            
+    # 3. 단일/FREE
+    if "FREE" in s or "단일" in s or "ONE SIZE" in s:
+        return "FREE"
+        
+    # 4. 숫자형 의류 사이즈 (1, 2, 3, 4)
+    if len(s) <= 2 and s.isdigit():
+        return s
+        
+    return s
+
+
 @contextmanager
 def get_conn():
     conn = sqlite3.connect(DB_PATH)
@@ -44,7 +74,7 @@ def get_conn():
 
 def init_db():
     with get_conn() as conn:
-        conn.executescript("""
+        schema = """
         -- 프로젝트(리서치 단위) 테이블
         CREATE TABLE IF NOT EXISTS projects (
             id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -103,6 +133,7 @@ def init_db():
             id              INTEGER PRIMARY KEY AUTOINCREMENT,
             platform        TEXT NOT NULL,
             product_id      TEXT NOT NULL,
+            listing_id      TEXT, -- 매물 고유 ID (중복 방지용)
             sale_date       TEXT NOT NULL,
             size            TEXT,
             price           REAL NOT NULL,
@@ -116,7 +147,7 @@ def init_db():
             user_components TEXT,
             user_size       TEXT,
             list_date       TEXT,
-            UNIQUE (platform, product_id, sale_date, size, price, fast_delivery, url)
+            UNIQUE (platform, product_id, listing_id, sale_date, list_date, size, price, fast_delivery, url)
         );
         CREATE INDEX IF NOT EXISTS idx_sales_lookup
             ON sales_history (platform, product_id, sale_date);
@@ -131,11 +162,21 @@ def init_db():
             message         TEXT,
             FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL
         );
-        CREATE INDEX IF NOT EXISTS idx_log_lookup
-            ON collection_log (platform, product_id, collected_at);
-        """)
-
-        # 기존 DB 마이그레이션 (없는 컬럼 추가)
+        """
+        conn.executescript(schema)
+        
+        # [MIGRATION] listing_id 컬럼 추가 (기존 DB 대응)
+        try:
+            conn.execute("ALTER TABLE sales_history ADD COLUMN listing_id TEXT")
+        except sqlite3.OperationalError:
+            pass # 이미 존재함
+        
+        try:
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_log_lookup ON collection_log (platform, product_id, collected_at)")
+        except:
+            pass
+        
+        # 기존 DB 마이그레이션 (추가 컬럼 및 제약 조건 대응)
         _migrate(conn)
 
 
@@ -154,18 +195,25 @@ def _migrate(conn: sqlite3.Connection):
         has_list_date = any(col[1] == 'list_date' for col in table_info)
         
         # 현재 제약 조건 확인은 복잡하므로, 안전하게 재성성 시도
-        # 단, url 컬럼 추가 등 기존 마이그레이션과 순서 고려 필요
-        for col_name in ["url", "condition", "components", "image_url", "product_name"]:
+        # 필요한 모든 컬럼이 선행하여 존재하는지 확인
+        required_cols = [
+            "url", "condition", "components", "image_url", "product_name",
+            "user_condition", "user_components", "user_size", "list_date", "listing_id"
+        ]
+        for col_name in required_cols:
             try:
                 conn.execute(f"ALTER TABLE sales_history ADD COLUMN {col_name} TEXT")
-            except sqlite3.OperationalError: pass
+            except sqlite3.OperationalError:
+                pass
 
         # 최종 스킴으로 재구성 (기존 데이터 보존)
         conn.executescript("""
-            CREATE TABLE IF NOT EXISTS sales_history_new (
+            DROP TABLE IF EXISTS sales_history_new;
+            CREATE TABLE sales_history_new (
                 id              INTEGER PRIMARY KEY AUTOINCREMENT,
                 platform        TEXT NOT NULL,
                 product_id      TEXT NOT NULL,
+                listing_id      TEXT,
                 sale_date       TEXT NOT NULL,
                 size            TEXT,
                 price           REAL NOT NULL,
@@ -179,10 +227,18 @@ def _migrate(conn: sqlite3.Connection):
                 user_components TEXT,
                 user_size       TEXT,
                 list_date       TEXT,
-                UNIQUE (platform, product_id, sale_date, list_date, size, price, fast_delivery, url)
+                UNIQUE (platform, product_id, listing_id, sale_date, list_date, size, price, fast_delivery, url)
             );
-            INSERT OR IGNORE INTO sales_history_new 
-            SELECT * FROM sales_history;
+            INSERT OR IGNORE INTO sales_history_new (
+                id, platform, product_id, listing_id, sale_date, size, price, fast_delivery, 
+                condition, components, url, image_url, product_name, 
+                user_condition, user_components, user_size, list_date
+            )
+            SELECT 
+                id, platform, product_id, listing_id, sale_date, size, price, fast_delivery, 
+                condition, components, url, image_url, product_name, 
+                user_condition, user_components, user_size, list_date
+            FROM sales_history;
             DROP TABLE sales_history;
             ALTER TABLE sales_history_new RENAME TO sales_history;
             CREATE INDEX IF NOT EXISTS idx_sales_lookup ON sales_history (platform, product_id, sale_date);
@@ -192,13 +248,9 @@ def _migrate(conn: sqlite3.Connection):
         "ALTER TABLE products ADD COLUMN project_id INTEGER",
         "ALTER TABLE products ADD COLUMN image_url TEXT",
         "ALTER TABLE collection_log ADD COLUMN project_id INTEGER",
-        "ALTER TABLE sales_history ADD COLUMN user_condition TEXT",
-        "ALTER TABLE sales_history ADD COLUMN user_components TEXT",
-        "ALTER TABLE sales_history ADD COLUMN user_size TEXT",
         "ALTER TABLE products ADD COLUMN sales_90d INTEGER DEFAULT 0",
         "ALTER TABLE products ADD COLUMN sales_30d INTEGER DEFAULT 0",
         "ALTER TABLE products ADD COLUMN sales_7d INTEGER DEFAULT 0",
-        "ALTER TABLE sales_history ADD COLUMN list_date TEXT",
     ]
     for sql in migrations:
         try:
@@ -361,8 +413,20 @@ def upsert_size_options(platform: str, product_id: str, size_options: list):
 def insert_sales(platform: str, product_id: str, items: list) -> int:
     """체결 내역을 INSERT OR IGNORE로 저장하고 새로 삽입된 건수를 반환한다."""
     inserted = 0
+    # 매물 기반 플랫폼(번장, 중나, 구구스 등)은 ID당 하나만 남기는 것을 선호하는 경우가 많음
+    LISTING_PLATFORMS = {"bunjang", "joonggonara", "gugus", "fruits"}
+    
     with get_conn() as conn:
         for item in items:
+            # 1. 고유 ID 추출 (중복 방지 기준)
+            # item.get("product_id")는 매칭용(키워드/ID), 고유 ID는 별도 추출 시도
+            l_id = item.get("product_id") or item.get("gdsNo") or item.get("pid") or item.get("id")
+            listing_id = str(l_id) if l_id else None
+            
+            # 2. 매칭용 product_id (KREAM 아이디 혹은 검색 키워드)
+            # 이 값이 products 테이블의 product_id와 일치해야 JOIN이 성립함
+            final_product_id = product_id 
+            
             # list_date와 sale_date 추출
             list_date = item.get("list_date") or ""
             sale_date = item.get("sale_date") or item.get("date") or item.get("timestamp") or ""
@@ -371,7 +435,7 @@ def insert_sales(platform: str, product_id: str, items: list) -> int:
             if list_date: list_date = list_date[:10]
             if sale_date: sale_date = sale_date[:10]
             
-            # KREAM 등에서 날짜 정보가 아예 없는 경우에만 timestamp/date 필드 활용
+            # 방어 로직 (둘 다 없는 경우)
             if not sale_date and not list_date:
                 fallback = item.get("timestamp") or item.get("date") or ""
                 if fallback:
@@ -381,17 +445,27 @@ def insert_sales(platform: str, product_id: str, items: list) -> int:
                     else:
                         sale_date = fallback[:10]
             
-            # 둘 다 없는 경우 방어 (빈 문자열)
             if not list_date: list_date = ""
             if not sale_date: sale_date = ""
 
+            # 중복 체크 (매물 플랫폼인 경우 listing_id 기반으로 이미 존재하는지 확인)
+            if platform in LISTING_PLATFORMS and listing_id:
+                # 동일 플랫폼, 동일 매물ID가 있으면 건너뜀
+                exists = conn.execute(
+                    "SELECT 1 FROM sales_history WHERE platform=? AND listing_id=?",
+                    (platform, listing_id)
+                ).fetchone()
+                if exists:
+                    continue
+
             cur = conn.execute("""
             INSERT OR IGNORE INTO sales_history
-                (platform, product_id, sale_date, size, price, fast_delivery, condition, components, url, image_url, product_name, list_date)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (platform, product_id, listing_id, sale_date, size, price, fast_delivery, 
+                 condition, components, url, image_url, product_name, 
+                 user_condition, user_components, user_size, list_date)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
-                platform, product_id,
-                sale_date,
+                platform, final_product_id, listing_id, sale_date,
                 item.get("size"),
                 item.get("price"),
                 1 if item.get("fast_delivery") else 0,
@@ -400,6 +474,7 @@ def insert_sales(platform: str, product_id: str, items: list) -> int:
                 item.get("url", ""),
                 item.get("image_url", ""),
                 item.get("name", item.get("product_name", "")),
+                None, None, None, # user_condition, user_components, user_size
                 list_date
             ))
             inserted += cur.rowcount
@@ -614,6 +689,11 @@ def delete_sale_item(sale_id: int) -> bool:
 
 def get_project_stats(project_id: int) -> dict:
     """프로젝트 전체의 통계 정보를 계산하여 반환한다."""
+    from datetime import date, timedelta as td
+    d90 = (date.today() - td(days=90)).isoformat()
+    d30 = (date.today() - td(days=30)).isoformat()
+    d7  = (date.today() - td(days=7)).isoformat()
+
     with get_conn() as conn:
         # 1. 플랫폼별 매물 수 및 평균가 (차트용)
         platform_stats = conn.execute("""
@@ -627,29 +707,104 @@ def get_project_stats(project_id: int) -> dict:
             GROUP BY s.platform
         """, (project_id,)).fetchall()
 
-        # 2. 기간별 판매 수 합계 (7/30/90일)
-        # KREAM의 경우 product 테이블의 통계 필드를 사용하고, 나머지는 sales_history의 날짜 기준 (데이터가 쌓여야 함)
+        # 2. 기간별 판매 수 합계 (7/30/90일) - sales_history 기준 (정확도 확보)
         stats_7d = conn.execute("""
-            SELECT SUM(p.sales_7d) 
-            FROM products p 
-            WHERE p.project_id = ?
-        """, (project_id,)).fetchone()[0] or 0
+            SELECT COUNT(*) FROM sales_history s
+            JOIN products p ON s.platform = p.platform AND s.product_id = p.product_id
+            WHERE p.project_id = ? AND s.sale_date >= ?
+        """, (project_id, d7)).fetchone()[0] or 0
 
         stats_30d = conn.execute("""
-            SELECT SUM(p.sales_30d) 
-            FROM products p 
-            WHERE p.project_id = ?
-        """, (project_id,)).fetchone()[0] or 0
+            SELECT COUNT(*) FROM sales_history s
+            JOIN products p ON s.platform = p.platform AND s.product_id = p.product_id
+            WHERE p.project_id = ? AND s.sale_date >= ?
+        """, (project_id, d30)).fetchone()[0] or 0
 
         stats_90d = conn.execute("""
-            SELECT SUM(p.sales_90d) 
-            FROM products p 
+            SELECT COUNT(*) FROM sales_history s
+            JOIN products p ON s.platform = p.platform AND s.product_id = p.product_id
+            WHERE p.project_id = ? AND s.sale_date >= ?
+        """, (project_id, d90)).fetchone()[0] or 0
+
+        # 3. 사이즈 분포 통계
+        size_rows = conn.execute("""
+            SELECT 
+                s.platform,
+                COALESCE(s.user_size, s.size) as raw_size,
+                COUNT(*) as count
+            FROM sales_history s
+            JOIN products p ON s.platform = p.platform AND s.product_id = p.product_id
             WHERE p.project_id = ?
-        """, (project_id,)).fetchone()[0] or 0
+            GROUP BY s.platform, COALESCE(s.user_size, s.size)
+        """, (project_id,)).fetchall()
+
+        size_dist_by_platform = {} # { platform: { size: count } }
+        size_dist_overall = {}     # { size: count }
+
+        for r in size_rows:
+            pform = r["platform"]
+            norm_sz = normalize_size(r["raw_size"])
+            cnt = r["count"]
+            
+            # 전체 집계
+            size_dist_overall[norm_sz] = size_dist_overall.get(norm_sz, 0) + cnt
+            
+            # 플랫폼별 집계
+            if pform not in size_dist_by_platform:
+                size_dist_by_platform[pform] = {}
+            size_dist_by_platform[pform][norm_sz] = size_dist_by_platform[pform].get(norm_sz, 0) + cnt
+
+        # 4. 트렌드 통계 (플랫폼별/기간별 체결 및 등록 수, 평균가)
+        trend_stats = {
+            "sales": {"7d": {}, "30d": {}, "90d": {}},
+            "listings": {"7d": {}, "30d": {}, "90d": {}},
+            "avg_prices": {"7d": {}, "30d": {}, "90d": {}}
+        }
+
+        intervals = [("7d", d7), ("30d", d30), ("90d", d90)]
+
+        for label, dt in intervals:
+            # 체결 수 (Sales)
+            s_rows = conn.execute("""
+                SELECT s.platform, COUNT(*) as cnt
+                FROM sales_history s
+                JOIN products p ON s.platform = p.platform AND s.product_id = p.product_id
+                WHERE p.project_id = ? AND s.sale_date >= ?
+                GROUP BY s.platform
+            """, (project_id, dt)).fetchall()
+            for r in s_rows:
+                trend_stats["sales"][label][r["platform"]] = r["cnt"]
+
+            # 등록 수 (Listings)
+            l_rows = conn.execute("""
+                SELECT s.platform, COUNT(*) as cnt
+                FROM sales_history s
+                JOIN products p ON s.platform = p.platform AND s.product_id = p.product_id
+                WHERE p.project_id = ? AND s.list_date >= ?
+                GROUP BY s.platform
+            """, (project_id, dt)).fetchall()
+            for r in l_rows:
+                trend_stats["listings"][label][r["platform"]] = r["cnt"]
+
+            # 평균 가격 (Avg Price)
+            a_rows = conn.execute("""
+                SELECT s.platform, AVG(s.price) as avg_p
+                FROM sales_history s
+                JOIN products p ON s.platform = p.platform AND s.product_id = p.product_id
+                WHERE p.project_id = ? AND s.sale_date >= ?
+                GROUP BY s.platform
+            """, (project_id, dt)).fetchall()
+            for r in a_rows:
+                trend_stats["avg_prices"][label][r["platform"]] = r["avg_p"]
 
         return {
             "platform_distribution": [dict(r) for r in platform_stats],
             "sales_7d": int(stats_7d),
             "sales_30d": int(stats_30d),
-            "sales_90d": int(stats_90d)
+            "sales_90d": int(stats_90d),
+            "size_distribution": {
+                "overall": size_dist_overall,
+                "by_platform": size_dist_by_platform
+            },
+            "trend_stats": trend_stats
         }

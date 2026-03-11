@@ -196,6 +196,8 @@ class ProjectStats(BaseModel):
     sales_7d: int
     sales_30d: int
     sales_90d: int
+    size_distribution: dict  # { "overall": {}, "by_platform": {} }
+    trend_stats: dict  # { "sales": { "7d": {}, ... }, "listings": { ... } }
 
 class SaleUpdate(BaseModel):
     user_condition: Optional[str] = None
@@ -259,7 +261,7 @@ def _fetch_only(platform: str, product_id: str, max_pages: int) -> ProductPrevie
             image_url=info.get("image_url"),
             sales=[SalePreview(
                 platform=platform,
-                product_id=product_id,
+                product_id=s.get("product_id") or product_id,
                 name=s.get("name") or info.get("name"),
                 price=s["price"],
                 sale_date=s.get("sale_date") or s.get("date"),
@@ -284,7 +286,7 @@ def _fetch_only(platform: str, product_id: str, max_pages: int) -> ProductPrevie
             image_url=info.get("image_url"),
             sales=[SalePreview(
                 platform=platform,
-                product_id=product_id,
+                product_id=s.get("product_id") or product_id,
                 name=s.get("name"),
                 price=s["price"],
                 sale_date=s.get("sale_date"),
@@ -308,7 +310,7 @@ def _fetch_only(platform: str, product_id: str, max_pages: int) -> ProductPrevie
             image_url=info.get("image_url"),
             sales=[SalePreview(
                 platform=platform,
-                product_id=product_id,
+                product_id=s.get("product_id") or product_id,
                 name=s.get("name"),
                 price=s["price"],
                 sale_date=s.get("sale_date"),
@@ -325,7 +327,7 @@ def _fetch_only(platform: str, product_id: str, max_pages: int) -> ProductPrevie
         # 유사 로직...
         m = __import__(f"{platform}_scraper")
         f = getattr(m, f"get_{platform}_data")
-        info = f(product_id, max_pages=5) # 미리보기 수집량 상향 (1 -> 5)
+        info = f(product_id, max_pages=max_pages) # 하드코딩된 10 제거 -> 전달받은 max_pages 사용
         sales = info.get("recent_sales", [])
         return ProductPreview(
             platform=platform,
@@ -333,10 +335,12 @@ def _fetch_only(platform: str, product_id: str, max_pages: int) -> ProductPrevie
             name=info.get("name"),
             sales=[SalePreview(
                 platform=platform,
-                product_id=product_id,
+                product_id=s.get("product_id") or product_id,
                 name=s.get("name"),
                 price=s["price"],
-                sale_date=s.get("date"),
+                sale_date=s.get("sale_date") or s.get("date"),
+                list_date=s.get("list_date"),
+                size=s.get("size"),
                 url=s.get("url"),
                 image_url=s.get("image_url")
             ) for s in sales],
@@ -445,11 +449,12 @@ def _collect_single(platform: str, product_id: str, max_pages: int, project_id: 
     elif platform == "gugus":
         import gugus_scraper
         try:
-            info = gugus_scraper.get_gugus_data(product_id, max_pages=1)
+            # 전달받은 max_pages가 10으로 하드코딩되어 있는지 확인하고 요청값 그대로 전달
+            info = gugus_scraper.get_gugus_data(product_id, max_pages=max_pages)
             sales = info.pop("recent_sales", [])
             db.upsert_product(platform, info, project_id=project_id)
             sales_count = db.insert_sales(platform, product_id, sales)
-            db.log_collection(platform, product_id, success=True)
+            db.log_collection(platform, product_id, success=True, message=f"{sales_count}건 수집 완료")
             return CollectResult(platform=platform, product_id=product_id, product_name=info.get("name"), sales_collected=sales_count, message="구구스 수집 완료")
         except Exception as e:
             db.log_collection(platform, product_id, success=False, message=str(e))
@@ -458,7 +463,8 @@ def _collect_single(platform: str, product_id: str, max_pages: int, project_id: 
     elif platform == "fruits":
         import fruits_scraper
         try:
-            info = fruits_scraper.get_fruits_data(product_id, max_pages=1)
+            # max_pages 파라미터 반영 (기본 1 -> 요청값)
+            info = fruits_scraper.get_fruits_data(product_id, max_pages=max_pages)
             sales = info.pop("recent_sales", [])
             db.upsert_product(platform, info, project_id=project_id)
             sales_count = db.insert_sales(platform, product_id, sales)
@@ -604,11 +610,17 @@ async def preview_collect(
 @app.post("/api/projects/{project_id}/commit-results", summary="수집 결과 확정 저장")
 async def commit_results(body: CommitRequest):
     # body: project_id, platform, product_id, product_info, sales
-    db.upsert_product(body.platform, body.product_info, project_id=body.project_id)
+    
+    # [BUG FIX] KREAM 등의 경우 내부 ID와 키워드가 다를 수 있으므로 
+    # body.product_id(키워드)를 기준으로 일관성 있게 저장한다.
+    p_info = body.product_info.copy()
+    p_info["product_id"] = body.product_id
+    
+    db.upsert_product(body.platform, p_info, project_id=body.project_id)
     
     # 사이즈 옵션이 있다면 저장
-    if "size_options" in body.product_info:
-        db.upsert_size_options(body.platform, body.product_id, body.product_info["size_options"])
+    if "size_options" in p_info:
+        db.upsert_size_options(body.platform, body.product_id, p_info["size_options"])
     
     # 선택된 세일즈만 저장
     count = db.insert_sales(body.platform, body.product_id, body.sales)
@@ -626,7 +638,7 @@ async def commit_results(body: CommitRequest):
 async def collect_product(
     platform: str,
     product_id: str,
-    max_pages: int = Query(10, description="페이지 수 (번개장터·중고나라, 기본 10페이지=500건)"),
+    max_pages: int = Query(1, description="페이지 수 (Gugus/Fruits Batch 적용, 기본 1)"),
 ):
     return _collect_single(platform, product_id, max_pages)
 
