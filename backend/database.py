@@ -12,7 +12,8 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Optional
 
-DB_PATH = Path(__file__).parent / "resale_tracker.db"
+from config import DB_PATH
+
 KST = timezone(timedelta(hours=9))
 
 

@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Optional, List, Dict, Any
 from curl_cffi import requests
 
-TOKEN_FILE = Path(__file__).parent / "kream_token.json"
+from config import TOKEN_FILE
 
 def get_now_kst() -> str:
     kst = timezone(timedelta(hours=9))

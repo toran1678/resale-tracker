@@ -1,106 +1,70 @@
 # ResaleTracker
 
-크림(KREAM) 등 리셀 플랫폼의 **최근 30일 판매 건수**와 **현재 매물 수**를 기반으로 **회전율을 계산**해 보여주는 데스크톱 프로그램.
+개인용 중고 명품 및 스니커즈 리세일(KREAM, 중고나라, 번개장터, 구구스, 후루츠패밀리 등)의 플랫폼별 시세, 등록 현황, 회전율 등을 통합하여 스크래핑/수집하고 분석할 수 있는 종합 데스크톱 애플리케이션입니다.
 
-> 파이썬, Node.js 등 별도 설치 없이 `.exe` 파일 하나로 실행하는 것이 목표.
+## 🌟 주요 기능
+- **다중 플랫폼 지원**: KREAM(크림), 중고나라, 번개장터, 구구스, 후루츠패밀리의 검색 결과를 일괄 / 개별 수집합니다.
+- **통계 대시보드 리포팅**: 플랫폼별 평균 가격, 등록 수, 체결 수, 사이즈별 등록 분포 등을 7일/30일/90일 기간 필터로 한 번에 시각화하여 확인합니다.
+- **프로젝트 단위 매니지먼트**: 키워드 기반 "리서치 프로젝트"를 생성하여 흩어진 검색 데이터들을 체계적으로 보관합니다.
+- **KREAM API 자동 인증 지원**: 브라우저 기반 인증 헤더를 모달 창에서 입력받아 안전하게 관리 및 캐싱합니다.
+- **완벽한 포터블(Portable) 지원**: 클릭 한 번으로 `.exe` 단일 실행 파일로 독립 패키징이 가능합니다. 사용자 PC에 파이썬, 노드 등이 없어도 실행할 수 있습니다.
 
----
+## 🛠 기술 스택
+- **웹/프론트엔드**: Electron, React, TypeScript, Vite, Chart.js
+- **백엔드/크롤러**: Python, FastAPI, SQLite, curl_cffi, Playwright (향후 확장 대응)
+- **앱 빌드/패키징**: PyInstaller, electron-builder
 
-## 기술 스택
+## 🚀 로컬 환경 실행 가이드 (개발자용)
 
-| 역할                 | 기술                      |
-| -------------------- | ------------------------- |
-| UI                   | React + TypeScript (Vite) |
-| 크롤링 / 데이터 처리 | Python 3.9                |
-| 로컬 DB              | SQLite                    |
-| 데스크톱 앱 패키징   | Electron                  |
+### 필수 요구사항
+- Node.js (v18+)
+- Python (v3.12+)
 
----
-
-## 프로젝트 구조
-
-```
-ResaleTracker/
-├── frontend/        # React UI (Vite + TypeScript)
-├── backend/         # Python 크롤러 + FastAPI 서버
-│   ├── test_kream.py    # KREAM 스크래퍼 모듈
-│   └── save_token.py    # KREAM 로그인 토큰 저장 유틸
-├── electron/        # Electron 메인 프로세스
-└── package.json     # 루트 (Electron + 통합 실행 스크립트)
-```
-
----
-
-## 개발 환경 세팅
-
-### 1. Python 환경 (backend)
-
-Python **3.9** 사용.
-
+### 설치 및 구동
+1. **의존성 설치**
 ```bash
-cd backend
-python -m venv venv
+# 루트 디렉토리 (Electron & concurrently 등) 패키지 설치
+npm install
 
-# Windows
-venv\Scripts\activate
-
-# Mac/Linux
-source venv/bin/activate
-
-pip install curl_cffi fastapi uvicorn playwright
-playwright install chromium
-```
-
-### 2. KREAM 로그인 토큰 발급
-
-체결 내역 조회는 로그인 토큰이 필요합니다.
-
-1. Chrome에서 [kream.co.kr](https://kream.co.kr) 접속 후 네이버 로그인
-2. **F12 → Network 탭 → 아무 `api.kream.co.kr` 요청 클릭**
-3. **Request Headers → `authorization`** 값 복사 (`Bearer ` 이후 부분)
-4. 아래 명령어로 저장:
-
-```bash
-python save_token.py <복사한_토큰>
-```
-
-> ⚠️ `kream_token.json`은 `.gitignore`에 포함되어 있습니다. 절대 커밋하지 마세요.
-
-#### 토큰 위치 참고
-
-크림 사이트 → `localStorage` → `_token.local.p-2`의 Value 값
-
-### 3. 스크래퍼 동작 확인
-
-```bash
-python test_kream.py
-```
-
-### 4. Frontend
-
-```bash
+# 프론트엔드 패키지 설치
 cd frontend
 npm install
+
+# 파이썬 가상환경 구성 및 백엔드 의존성 설치
+cd ../backend
+python -m venv venv
+venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+2. **통합 실행**
+*프론트엔드 서버, FastAPI 서버, Electron 앱을 한 번에 실행합니다.*
+```bash
+# 루트 디렉토리에서
 npm run dev
 ```
 
----
+## 📦 단일 실행 파일(.exe) 패키징(빌드) 방법
+작성된 프로그램은 `electron-builder`와 `PyInstaller`를 결합하여 사용자 PC에서 독립적으로 동작하는 하나의 `Setup.exe` 설치 파일로 변환할 수 있습니다.
 
-## 수집 데이터
+```bash
+# 1. 백엔드(FastAPI) 포터블 서버 사전 빌드 (생성 위치: backend/dist/server/server.exe)
+cd backend
+python build_backend.py
 
-| 데이터                                        | 공개 여부      |
-| --------------------------------------------- | -------------- |
-| 상품명, 브랜드, 카테고리                      | 🔓 공개        |
-| 최근 거래가, 즉시구매가, 즉시판매가           | 🔓 공개        |
-| 사이즈별 즉시구매/판매가, 빠른배송/일반배송가 | 🔓 공개        |
-| 누적 체결 수, 가격 변동률, 프리미엄           | 🔓 공개        |
-| 체결 내역 (날짜, 사이즈, 가격, 배송 유형)     | 🔒 로그인 필요 |
+# 2. 프론트엔드 빌드 및 전체 Electron 통합 번들링 (실행 위치: 루트 디렉토리)
+cd ..
+npm run build
+```
 
----
+빌드가 성공하면 `dist-electron/ResaleTracker Setup 1.0.0.exe` 파일이 1개 생성됩니다. 배포 시 해당 파일만 제공하면 됩니다. (이 파일이 설치되면 백엔드용 데이터베이스 `.db` 파일과 토큰 설정은 사용자 컴퓨터의 `%APPDATA%\ResaleTracker` 폴더에 생성/저장됩니다.)
 
-## 주의사항
+## 📝 크림(KREAM) API 토큰 획득 및 설정법
+크림 시세 조회 시 최근 401 권한 문제가 발생할 수 있습니다. 이럴 때는 앱 내의 **[KREAM 인증 토큰 설정]** 모달을 통해 토큰을 주입합니다.
+1. 웹 브라우저에서 크림 닷컴에 로그인
+2. 개발자 도구(F12) - Network 탭에서 `items?screen...` 와 같은 상품 데이터 조회 API 클릭
+3. Request Headers 섹션의 `Authorization: Bearer` 헤더 문자열과 하단 `X-Kream-Device-Id` 문자열을 찾아 복사
+4. 앱의 설정 모달 창에 붙여넣기
 
-- 크롤링 시 서버 부하를 일으키는 과도한 요청은 **업무방해죄**에 해당할 수 있습니다.
-- 수집한 데이터를 **상업적으로 대량 복제**하는 경우 데이터베이스 제작자 권리 침해입니다.
-- **판매자 개인정보**(아이디, 연락처 등)는 수집하지 않습니다.
-- 이 프로젝트는 **개인 학습 및 개인 사용 목적**으로만 사용하세요.
+## 📄 라이선스 (License)
+해당 프로젝트는 개인 학습 및 프라이빗 리서치 용도로 작성되었습니다. 플랫폼들의 API 과도화(Abuse) 크롤링 행위는 강력히 금지하며, 이에 따른 법적 책임은 실행자 본인에게 있습니다.

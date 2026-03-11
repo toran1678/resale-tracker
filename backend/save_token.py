@@ -4,7 +4,7 @@ from pathlib import Path
 from datetime import datetime, timezone, timedelta
 from curl_cffi import requests as cffi_requests
 
-TOKEN_FILE = Path(__file__).parent / "kream_token.json"
+from config import TOKEN_FILE
 
 def get_now_kst():
     kst = timezone(timedelta(hours=9))

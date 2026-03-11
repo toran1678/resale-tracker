@@ -28,7 +28,33 @@
     "concurrently": "^9.2.1",
     "cross-env": "^7.0.3",
     "electron": "^40.6.1",
+    "electron-builder": "^26.8.1",
     "wait-on": "^9.0.4"
+  },
+  "build": {
+    "appId": "com.resaletracker.app",
+    "productName": "ResaleTracker",
+    "directories": {
+      "output": "dist-electron",
+      "buildResources": "build"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "files": [
+      "electron/**/*",
+      "frontend/dist/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "backend/dist/server",
+        "to": "python_server",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ]
   }
 }
-

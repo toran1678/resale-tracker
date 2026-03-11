@@ -58,7 +58,18 @@ logs
 
 # KREAM auth token (민감 정보 - 절대 커밋하지 말 것!)
 backend/kream_token.json
+*token.json
+
+# 데이터베이스
+*.db
+backend/resale_tracker.db
+
+# PyInstaller
+*.spec
+backend/server.spec
+backend/build/
+backend/dist/
 
 # 디버그/임시 스크립트
-backend/debug_trades.py
-backend/kream_auth.py
+backend/test/
+debug_*.py
