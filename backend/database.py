@@ -688,6 +688,17 @@ def delete_sale_item(sale_id: int) -> bool:
         return cur.rowcount > 0
 
 
+def delete_sale_items(sale_ids: list[int]) -> int:
+    """여러 매물을 한꺼번에 삭제한다. 삭제된 건수를 반환한다."""
+    if not sale_ids:
+        return 0
+    with get_conn() as conn:
+        # (?, ?, ?) 형식의 플레이스홀더 생성
+        placeholder = ",".join(["?"] * len(sale_ids))
+        cur = conn.execute(f"DELETE FROM sales_history WHERE id IN ({placeholder})", sale_ids)
+        return cur.rowcount
+
+
 def get_project_stats(project_id: int) -> dict:
     """프로젝트 전체의 통계 정보를 계산하여 반환한다."""
     from datetime import date, timedelta as td

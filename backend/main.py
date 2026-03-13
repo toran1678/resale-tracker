@@ -16,7 +16,9 @@ main.py - ResaleTracker FastAPI 서버 (v2)
 from contextlib import asynccontextmanager
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 import httpx
@@ -47,6 +49,15 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    print(f"[DEBUG] Validation Error: {exc.errors()}")
+    print(f"[DEBUG] Raw Body: {await request.body()}")
+    return JSONResponse(
+        status_code=422,
+        content={"detail": exc.errors(), "body": str(await request.body())},
+    )
 
 # ── 원격 상태 관리 ────────────────────────────────────────────────────────────
 
@@ -148,7 +159,10 @@ class ProductDetail(ProductSummary):
     last_price_fast: Optional[float]
     review_count: Optional[int]
     size_options: list[SizeOption]
-    recent_sales: list[SaleRecord]
+
+
+class BulkDeleteRequest(BaseModel):
+    sale_ids: list[int]
 
 
 class CollectResult(BaseModel):
@@ -744,6 +758,12 @@ async def delete_sale(sale_id: int):
     if not success:
         raise HTTPException(status_code=404, detail="매물을 찾을 수 없습니다.")
     return {"message": "삭제 완료"}
+
+
+@app.post("/api/sales/bulk", summary="매물 대량 삭제")
+async def delete_sales_bulk(body: BulkDeleteRequest):
+    count = db.delete_sale_items(body.sale_ids)
+    return {"message": f"{count}건 삭제 완료", "deleted_count": count}
 
 
 @app.post("/api/settings/kream-token", summary="KREAM 토큰 저장")

@@ -112,8 +112,8 @@ const IconSettings = ({ style }: { style?: React.CSSProperties }) => (
 )
 
 
-const IconX = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+const IconX = ({ style }: { style?: React.CSSProperties }) => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={style}><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
 )
 
 const IconTrash = () => (
@@ -453,6 +453,15 @@ function ProjectDetail({ project, onBack, addToast, onOpenTokenModal }: {
   const [currentPage, setCurrentPage] = useState(1)
   const pageSize = 50
 
+  // 시세 필터 및 대량 선택 상태
+  const [filterMinPrice, setFilterMinPrice] = useState<number | ''>('')
+  const [filterMaxPrice, setFilterMaxPrice] = useState<number | ''>('')
+  const [filterKeyword, setFilterKeyword] = useState('')
+  const [showBulkModal, setShowBulkModal] = useState(false)
+  const [bulkTargets, setBulkTargets] = useState<ProjectItemResult[]>([])
+  const [bulkModalTitle, setBulkModalTitle] = useState('')
+  const [isBulkDeleting, setIsBulkDeleting] = useState(false)
+
   const fetchProducts = useCallback(async () => {
     try {
       const data = await apiFetch<ProjectItemResult[]>(`/api/projects/${project.id}/results`)
@@ -585,6 +594,69 @@ function ProjectDetail({ project, onBack, addToast, onOpenTokenModal }: {
     } catch (e: any) {
       addToast('삭제 실패: ' + e.message, 'error')
       setProducts(original)
+    }
+  }
+
+  const openBulkDelete = () => {
+    if (filterMinPrice === '' && filterMaxPrice === '') {
+      addToast('최저 또는 최고 시세를 입력해주세요.', 'info')
+      return
+    }
+
+    // "범위 밖"의 매물들을 추출
+    const targets = products.filter(p => {
+      const price = p.price || 0
+      const belowMin = filterMinPrice !== '' && price < filterMinPrice
+      const aboveMax = filterMaxPrice !== '' && price > filterMaxPrice
+      return belowMin || aboveMax
+    })
+
+    if (targets.length === 0) {
+      addToast('설정한 범위 밖의 매물이 없습니다.', 'success')
+      return
+    }
+
+    setBulkTargets(targets)
+    setBulkModalTitle('허위/광고 매물 정리 (시세 범위 밖)')
+    setShowBulkModal(true)
+  }
+
+  const openKeywordBulkDelete = () => {
+    if (!filterKeyword.trim()) {
+      addToast('검색할 키워드를 입력해주세요.', 'info')
+      return
+    }
+    const kw = filterKeyword.toLowerCase()
+    const targets = products.filter(p => 
+      (p.product_name?.toLowerCase().includes(kw)) || 
+      (p.translated_name?.toLowerCase().includes(kw)) ||
+      (p.product_id?.toLowerCase().includes(kw))
+    )
+    if (targets.length === 0) {
+      addToast(`'${filterKeyword}' 키워드를 포함한 매물이 없습니다.`, 'info')
+      return
+    }
+    setBulkTargets(targets)
+    setBulkModalTitle(`키워드 기반 매물 정리 ('${filterKeyword}')`)
+    setShowBulkModal(true)
+  }
+
+  const executeBulkDelete = async (ids: number[]) => {
+    try {
+      setIsBulkDeleting(true)
+      await apiFetch('/api/sales/bulk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sale_ids: ids })
+      })
+      addToast(`${ids.length}건이 삭제되었습니다.`, 'success')
+      setProducts(prev => prev.filter(p => !ids.includes(p.sale_id)))
+      setShowBulkModal(false)
+    } catch (e) {
+      addToast('대량 삭제에 실패했습니다.', 'error')
+    } finally {
+      setIsBulkDeleting(false)
+      fetchStats()
     }
   }
 
@@ -1058,18 +1130,92 @@ function ProjectDetail({ project, onBack, addToast, onOpenTokenModal }: {
                 </div>
               </div>
 
-              {/* 플랫폼 필터 */}
-              <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', flexWrap: 'wrap' }}>
-                {['all', 'bunjang', 'joonggonara', 'kream', 'gugus', 'fruits'].map(plat => (
-                  <button 
-                    key={plat}
-                    className={`btn ${selectedPlatform === plat ? 'btn-primary' : 'btn-secondary'}`}
-                    onClick={() => setSelectedPlatform(plat)}
-                    style={{ textTransform: 'capitalize' }}
-                  >
-                    {plat === 'all' ? '전체' : (plat === 'bunjang' ? '번개장터' : (plat === 'joonggonara' ? '중고나라' : plat.toUpperCase()))}
-                  </button>
-                ))}
+              {/* 플랫폼 필터 및 시세 범위 설정 */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  {['all', 'bunjang', 'joonggonara', 'kream', 'gugus', 'fruits'].map(plat => (
+                    <button 
+                      key={plat}
+                      className={`btn ${selectedPlatform === plat ? 'btn-primary' : 'btn-secondary'}`}
+                      onClick={() => setSelectedPlatform(plat)}
+                      style={{ textTransform: 'capitalize' }}
+                    >
+                      {plat === 'all' ? '전체' : (plat === 'bunjang' ? '번개장터' : (plat === 'joonggonara' ? '중고나라' : plat.toUpperCase()))}
+                    </button>
+                  ))}
+                </div>
+
+                <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'var(--bg-surface)', padding: '6px 16px', borderRadius: 12, border: '1px solid var(--border-light)', boxShadow: 'var(--shadow-sm)' }}>
+                    <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>키워드 검색</span>
+                    <div style={{ position: 'relative' }}>
+                      <input 
+                        type="text" 
+                        placeholder="상품명 검색..." 
+                        className="edit-input" 
+                        style={{ width: 150, height: 32, fontSize: 12, padding: '0 30px 0 8px', borderRadius: 8 }}
+                        value={filterKeyword}
+                        onChange={e => setFilterKeyword(e.target.value)}
+                        onKeyDown={e => e.key === 'Enter' && openKeywordBulkDelete()}
+                      />
+                      {filterKeyword && (
+                        <button 
+                          onClick={() => setFilterKeyword('')}
+                          style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 0 }}
+                        >
+                          <IconX style={{ width: 14, height: 14 } as any} />
+                        </button>
+                      )}
+                    </div>
+                    <button 
+                      className="btn btn-secondary" 
+                      style={{ padding: '0 12px', height: 32, fontSize: 12, background: 'var(--bg-base)', border: '1px solid var(--border)', borderRadius: 8, fontWeight: 600 }}
+                      onClick={openKeywordBulkDelete}
+                    >
+                      키워드 조회
+                    </button>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'var(--bg-surface)', padding: '6px 16px', borderRadius: 12, border: '1px solid var(--border-light)', boxShadow: 'var(--shadow-sm)' }}>
+                    <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>시세 범위 설정</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <input 
+                        type="text" 
+                        placeholder="최저가" 
+                        className="edit-input" 
+                        style={{ width: 100, height: 32, fontSize: 12, padding: '0 8px', borderRadius: 8 }}
+                        value={filterMinPrice === '' ? '' : filterMinPrice.toLocaleString()}
+                        onChange={e => {
+                          const val = e.target.value.replace(/,/g, '');
+                          if (val === '' || !isNaN(Number(val))) {
+                            setFilterMinPrice(val === '' ? '' : Number(val));
+                          }
+                        }}
+                      />
+                      <span style={{ color: 'var(--text-muted)' }}>~</span>
+                      <input 
+                        type="text" 
+                        placeholder="최고가" 
+                        className="edit-input" 
+                        style={{ width: 100, height: 32, fontSize: 12, padding: '0 8px', borderRadius: 8 }}
+                        value={filterMaxPrice === '' ? '' : filterMaxPrice.toLocaleString()}
+                        onChange={e => {
+                          const val = e.target.value.replace(/,/g, '');
+                          if (val === '' || !isNaN(Number(val))) {
+                            setFilterMaxPrice(val === '' ? '' : Number(val));
+                          }
+                        }}
+                      />
+                    </div>
+                    <button 
+                      className="btn btn-secondary" 
+                      style={{ padding: '0 12px', height: 32, fontSize: 12, background: 'var(--bg-base)', border: '1px solid var(--border)', borderRadius: 8, fontWeight: 600 }}
+                      onClick={openBulkDelete}
+                    >
+                      범위 밖 데이터 조회
+                    </button>
+                  </div>
+                </div>
               </div>
 
               {/* 통합 수집 바 섹션 */}
@@ -1213,6 +1359,7 @@ function ProjectDetail({ project, onBack, addToast, onOpenTokenModal }: {
                 </div>
               </div>
 
+
               <div className="table-container">
                 <table style={{ tableLayout: 'fixed', minWidth: '1210px' }}>
                   <thead>
@@ -1306,12 +1453,31 @@ function ProjectDetail({ project, onBack, addToast, onOpenTokenModal }: {
         </>
       )}
 
+      {showBulkModal && (
+        <BulkDeleteModal 
+          items={bulkTargets} 
+          title={bulkModalTitle}
+          onConfirm={executeBulkDelete}
+          onCancel={() => setShowBulkModal(false)}
+          isDeleting={isBulkDeleting}
+        />
+      )}
+
       {showPreview && previewData && (
         <CollectionPreviewModal 
           data={previewData} 
           projectKeyword={project.keyword}
           onConfirm={handleCommit}
           onCancel={() => { setShowPreview(false); setPreviewData(null); }}
+        />
+      )}
+
+      {showBulkModal && (
+        <BulkDeleteModal 
+          items={bulkTargets} 
+          onConfirm={executeBulkDelete} 
+          onCancel={() => setShowBulkModal(false)} 
+          isDeleting={isBulkDeleting}
         />
       )}
 
@@ -1329,6 +1495,163 @@ function ProjectDetail({ project, onBack, addToast, onOpenTokenModal }: {
 }
 
 
+// ── 허위 매물 관리 모달 (NEW) ──────────────────────────────────────────
+function BulkDeleteModal({ items, onConfirm, onCancel, isDeleting, title }: {
+  items: ProjectItemResult[],
+  onConfirm: (ids: number[]) => void,
+  onCancel: () => void,
+  isDeleting: boolean,
+  title?: string
+}) {
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set(items.map(p => p.sale_id)))
+  const [currentPage, setCurrentPage] = useState(1)
+  const itemsPerPage = 50
+  
+  const totalPages = Math.ceil(items.length / itemsPerPage)
+  const paginatedItems = items.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage)
+
+  const toggleOne = (id: number) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  const toggleAll = () => {
+    if (selectedIds.size === items.length) {
+      setSelectedIds(new Set())
+    } else {
+      setSelectedIds(new Set(items.map(p => p.sale_id)))
+    }
+  }
+
+  return (
+    <div className="modal-overlay" onClick={onCancel}>
+      <div className="glass-card modal-content" onClick={e => e.stopPropagation()} style={{ width: '90%', maxWidth: 850, maxHeight: '90vh', display: 'flex', flexDirection: 'column', padding: '24px 32px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+          <div>
+            <h2 style={{ fontSize: 22, fontWeight: 700 }}>{title || '허위/광고 매물 정리'}</h2>
+            <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
+              조건에 맞는 {items.length}개의 매물을 찾았습니다.
+            </p>
+          </div>
+          <button className="back-btn" onClick={onCancel} style={{ padding: 8 }}><IconX /></button>
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--bg-base)', padding: '10px 16px', borderRadius: 12, marginBottom: 16, border: '1px solid var(--border-light)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+              <input type="checkbox" checked={selectedIds.size === items.length && items.length > 0} onChange={toggleAll} style={{ width: 16, height: 16 }} />
+              전체 선택 ({selectedIds.size}/{items.length})
+            </label>
+          </div>
+          <button 
+            className="btn" 
+            style={{ background: 'var(--red)', color: '#fff', border: 'none', padding: '0 20px', height: 36, fontSize: 13, borderRadius: 10, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6, boxShadow: '0 4px 12px rgba(239, 68, 68, 0.2)' }}
+            onClick={() => onConfirm(Array.from(selectedIds))}
+            disabled={selectedIds.size === 0 || isDeleting}
+          >
+           {isDeleting ? <span className="spinner-small" style={{ margin: 0, borderTopColor: '#fff' }} /> : <IconTrash />}
+           {selectedIds.size}건 삭제하기
+          </button>
+        </div>
+
+        <div className="table-container" style={{ flex: 1, overflowY: 'auto', border: '1px solid var(--border-light)', borderRadius: 12, background: 'var(--bg-surface)' }}>
+          <table style={{ tableLayout: 'fixed', minWidth: '750px' }}>
+            <thead style={{ position: 'sticky', top: 0, zIndex: 1, background: 'var(--bg-card)' }}>
+              <tr>
+                <th style={{ width: 50, textAlign: 'center' }}>선택</th>
+                <th style={{ width: 60, textAlign: 'center' }}>이미지</th>
+                <th style={{ width: 90, textAlign: 'center' }}>플랫폼</th>
+                <th>상품명</th>
+                <th style={{ width: 130, textAlign: 'right' }}>가격</th>
+              </tr>
+            </thead>
+            <tbody>
+              {paginatedItems.map(p => (
+                <tr 
+                  key={p.sale_id} 
+                  className={`clickable-row ${selectedIds.has(p.sale_id) ? 'selected-row' : ''}`}
+                  onClick={() => toggleOne(p.sale_id)}
+                  style={{ transition: 'background 0.2s' }}
+                >
+                  <td style={{ textAlign: 'center' }} onClick={e => e.stopPropagation()}>
+                    <input 
+                      type="checkbox" 
+                      checked={selectedIds.has(p.sale_id)} 
+                      onChange={() => toggleOne(p.sale_id)} 
+                      style={{ width: 15, height: 15 }}
+                    />
+                  </td>
+                  <td style={{ textAlign: 'center' }}>
+                    {p.image_url ? (
+                      <img 
+                        src={p.image_url} 
+                        alt="" 
+                        className="product-image"
+                        style={{ width: 36, height: 36, borderRadius: 6, objectFit: 'cover', cursor: 'pointer', border: '1px solid var(--border-light)' }} 
+                        onClick={(e) => { e.stopPropagation(); window.open(p.url || '', '_blank'); }}
+                      />
+                    ) : (
+                      <div style={{ width: 36, height: 36, background: 'var(--bg-base)', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 9, color: 'var(--text-muted)' }}>No Img</div>
+                    )}
+                  </td>
+                  <td style={{ textAlign: 'center' }}><PlatformBadge platform={p.platform} /></td>
+                  <td>
+                    <div style={{ paddingRight: 10 }}>
+                      <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'flex', alignItems: 'center', gap: 6 }}>
+                        {p.product_name}
+                        <button 
+                          className="btn-icon" 
+                          style={{ padding: 4, background: 'transparent', border: 'none', color: 'var(--accent)', cursor: 'pointer' }}
+                          onClick={(e) => { e.stopPropagation(); window.open(p.url || '', '_blank'); }}
+                        >
+                          <IconExternal />
+                        </button>
+                      </div>
+                      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>{p.product_id} | {p.size || 'Size N/A'}</div>
+                    </div>
+                  </td>
+                  <td style={{ textAlign: 'right' }}>
+                    <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: 14 }}>{fmtNum(p.price)}원</div>
+                    <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2 }}>{p.sale_date || p.list_date}</div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {totalPages > 1 && (
+          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 16, marginTop: 20 }}>
+            <button 
+              className="btn btn-secondary" 
+              disabled={currentPage === 1} 
+              onClick={() => setCurrentPage(p => p - 1)}
+              style={{ padding: '6px 16px', height: 32, borderRadius: 16, fontSize: 12 }}
+            >
+              이전
+            </button>
+            <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)' }}>
+              {currentPage} / {totalPages}
+            </span>
+            <button 
+              className="btn btn-secondary" 
+              disabled={currentPage === totalPages} 
+              onClick={() => setCurrentPage(p => p + 1)}
+              style={{ padding: '6px 16px', height: 32, borderRadius: 16, fontSize: 12 }}
+            >
+              다음
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
 // ── 화면 1: 앱 메인 (프로젝트 목록) ──────────────────────────────────────────
 
 export default function App() {
@@ -1340,6 +1663,7 @@ export default function App() {
   const [newKeyword, setNewKeyword] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [selectedProject, setSelectedProject] = useState<ProjectSummary | null>(null)
+  const [searchQuery, setSearchQuery] = useState('')
   const [showTokenModal, setShowTokenModal] = useState(false)
   const [appStatus, setAppStatus] = useState<'ON' | 'OFF' | 'checking'>('checking')
   
@@ -1407,9 +1731,19 @@ export default function App() {
     }
   }
 
+  // 검색어로 필터링된 프로젝트 목록
+  const filteredProjects = useMemo(() => {
+    if (!searchQuery.trim()) return projects
+    const q = searchQuery.toLowerCase()
+    return projects.filter(p => 
+      p.name.toLowerCase().includes(q) || 
+      p.keyword.toLowerCase().includes(q)
+    )
+  }, [projects, searchQuery])
+
   // 정렬된 프로젝트 목록
   const sortedProjects = useMemo(() => {
-    let sortable = [...projects]
+    let sortable = [...filteredProjects]
     if (sortConfig !== null) {
       sortable.sort((a, b) => {
         const aVal = a[sortConfig.key]
@@ -1423,7 +1757,7 @@ export default function App() {
       })
     }
     return sortable
-  }, [projects, sortConfig])
+  }, [filteredProjects, sortConfig])
 
   // 페이지네이션된 프로젝트 목록
   const paginatedProjects = useMemo(() => {
@@ -1509,22 +1843,45 @@ export default function App() {
         <div className="header-spacer" />
         
         {!selectedProject && (
-          <div className="add-form">
-            <input
-              type="text"
-              placeholder="상품명/키워드 (예: 샤넬 클래식 플랩)"
-              value={newKeyword}
-              onChange={e => setNewKeyword(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && createProject()}
-              style={{ width: 260 }}
-            />
-            <button 
-              className="btn btn-primary" 
-              onClick={createProject} 
-              disabled={submitting || !newKeyword.trim()}
-            >
-              프로젝트 생성
-            </button>
+          <div style={{ display: 'flex', gap: 24, alignItems: 'center' }}>
+            <div style={{ position: 'relative' }}>
+              <input 
+                type="text" 
+                placeholder="내 프로젝트 검색..." 
+                className="edit-input" 
+                style={{ width: 220, height: 36, padding: '0 36px 0 12px', borderRadius: 10, background: 'var(--bg-base)', border: '1px solid var(--border)' }}
+                value={searchQuery}
+                onChange={e => { setSearchQuery(e.target.value); setCurrentPage(1); }}
+              />
+              <div style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }}>
+                {searchQuery ? (
+                  <button onClick={() => setSearchQuery('')} style={{ background: 'transparent', border: 'none', color: 'inherit', padding: 4, display: 'flex' }}>
+                    <IconX style={{ width: 14, height: 14 }} />
+                  </button>
+                ) : (
+                  <IconSearch style={{ width: 16, height: 16 }} />
+                )}
+              </div>
+            </div>
+
+            <div className="add-form">
+              <input
+                type="text"
+                placeholder="새 프로젝트 (예: 샤넬 클래식 플랩)"
+                value={newKeyword}
+                onChange={e => setNewKeyword(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && createProject()}
+                style={{ width: 240, borderRadius: 10 }}
+              />
+              <button 
+                className="btn btn-primary" 
+                onClick={createProject} 
+                disabled={submitting || !newKeyword.trim()}
+                style={{ borderRadius: 10 }}
+              >
+                생성
+              </button>
+            </div>
           </div>
         )}
       </header>
