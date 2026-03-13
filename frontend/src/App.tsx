@@ -105,7 +105,10 @@ const fmtNum = (n: number | null | undefined) => n != null ? n.toLocaleString('k
 // ── SVG 아이콘 ─────────────────────────────────────────────────────────────
 
 const IconSettings = ({ style }: { style?: React.CSSProperties }) => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={style}><path d="M12.22 2a1.49 1.49 0 0 0-.19 0 1.49 1.49 0 0 0-1.4 1.13l-.15.65a2.12 2.12 0 0 1-1.4 1.58 2.12 2.12 0 0 1-2.11-.47l-.54-.48a1.49 1.49 0 0 0-2.11.09 1.49 1.49 0 0 0 .1 2.11l.54.48a2.12 2.12 0 0 1 .47 2.11 2.12 2.12 0 0 1-1.58 1.4l-.65.15A1.49 1.49 0 0 0 2 10.78a1.49 1.49 0 0 0 0 .44 1.49 1.49 0 0 0 1.13 1.4l.65.15a2.12 2.12 0 0 1 1.58 1.4 2.12 2.12 0 0 1-.47 2.11l-.54.48a1.49 1.49 0 0 0-.09 2.11 1.49 1.49 0 0 0 2.11-.1l.54-.48a2.12 2.12 0 0 1 2.11-.47 2.12 2.12 0 0 1 1.4 1.58l.15.65a1.49 1.49 0 0 0 1.4 1.13 1.49 1.49 0 0 0 .44 0 1.49 1.49 0 0 0 1.4-1.13l.15-.65a2.12 2.12 0 0 1 1.4-1.58 2.12 2.12 0 0 1 2.11.47l.54.48a1.49 1.49 0 0 0 2.1-.1 1.49 1.49 0 0 0-.1-2.11l-.54-.48a2.12 2.12 0 0 1-.47-2.11 2.12 2.12 0 0 1 1.58-1.4l.65-.15A1.49 1.49 0 0 0 22 11.22a1.49 1.49 0 0 0 0-.44 1.49 1.49 0 0 0-1.13-1.4l-.65-.15a2.12 2.12 0 0 1-1.58-1.4 2.12 2.12 0 0 1 .47-2.11l.54-.48a1.49 1.49 0 0 0 .09-2.11 1.49 1.49 0 0 0-2.11.1l-.54.48a2.12 2.12 0 0 1-2.11.47 2.12 2.12 0 0 1-1.4-1.58l-.15-.65A1.49 1.49 0 0 0 12.22 2z"/><circle cx="12" cy="12" r="3"/></svg>
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={style}>
+    <path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/>
+    <circle cx="12" cy="12" r="3"/>
+  </svg>
 )
 
 
@@ -640,18 +643,36 @@ function ProjectDetail({ project, onBack, addToast, onOpenTokenModal }: {
 
   const downloadExcel = () => {
     if (products.length === 0) return
-    let csv = '플랫폼,상품명,가격,판매일,상태,사이즈,구성품\n'
-    products.forEach(p => {
-      const pName = (p.translated_name ?? p.product_name)?.replace(/,/g, '') || ''
+    
+    // 플랫폼 한글 매핑
+    const platformMap: Record<string, string> = {
+      'kream': 'KREAM',
+      'bunjang': '번개장터',
+      'joonggonara': '중고나라',
+      'gugus': '구구스',
+      'fruits': '후르츠'
+    }
+
+    // 헤더 정의 (10개 필드)
+    const headers = '상품명,상태,현재 상태,등록일,가격,플랫폼,사이즈,구성품,체결일,상품 링크'
+    
+    const rows = products.map(p => {
+      const pName = (p.product_name ?? p.translated_name ?? '-').replace(/,/g, ' ')
+      const condition = (p.user_condition ?? p.condition ?? '').replace(/,/g, ' ')
+      const currentStatus = p.sale_date ? '판매' : '등록'
+      const listDate = p.list_date ?? ''
       const price = p.price || 0
-      const date = p.sale_date || ''
-      const cond = p.user_condition || p.condition || ''
-      const size = p.user_size || p.size || ''
-      const comp = p.user_components || p.components || ''
-      csv += `${p.platform},${pName},${price},${date},${cond},${size},${comp}\n`
+      const platform = platformMap[p.platform] || p.platform
+      const size = (p.user_size ?? p.size ?? '').replace(/,/g, ' ')
+      const components = (p.user_components ?? p.components ?? '').replace(/,/g, ' ')
+      const saleDate = p.sale_date ?? ''
+      const url = p.url ?? ''
+      
+      return `${pName},${condition},${currentStatus},${listDate},${price},${platform},${size},${components},${saleDate},${url}`
     })
 
-    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' })
+    const csvContent = [headers, ...rows].join('\n')
+    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' })
     const link = document.createElement('a')
     link.href = URL.createObjectURL(blob)
     link.download = `${project.name}_리서치결과.csv`
@@ -801,7 +822,43 @@ function ProjectDetail({ project, onBack, addToast, onOpenTokenModal }: {
             검색어: {project.keyword}
           </div>
         </div>
-        <div style={{ display: 'flex', gap: '8px' }}>
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+          {showDashboard && stats && (
+            <div style={{ display: 'flex', gap: 24, background: 'var(--bg-surface)', padding: '6px 16px', borderRadius: 14, border: '1px solid var(--border-light)', boxShadow: 'var(--shadow-sm)', alignItems: 'center', marginRight: 8 }}>
+              {/* 통합 7일/30일/90일 버튼 */}
+              <div style={{ display: 'flex', background: 'rgba(148, 163, 184, 0.1)', padding: 3, borderRadius: 10 }}>
+                {(['7d', '30d', '90d'] as const).map(tf => (
+                  <button 
+                    key={tf}
+                    onClick={() => setSelectedTimeframe(tf)}
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: '7px',
+                      fontSize: '11px',
+                      fontWeight: 600,
+                      border: 'none',
+                      background: selectedTimeframe === tf ? 'var(--bg-surface)' : 'transparent',
+                      color: selectedTimeframe === tf ? 'var(--accent)' : 'var(--text-muted)',
+                      boxShadow: selectedTimeframe === tf ? 'var(--shadow-sm)' : 'none',
+                      cursor: 'pointer',
+                      transition: 'all 0.1s'
+                    }}
+                  >
+                    {tf === '7d' ? '7일' : (tf === '30d' ? '30일' : '90일')}
+                  </button>
+                ))}
+              </div>
+
+              <div className="stat-item">
+                <div className="stat-label" style={{ marginBottom: 1, fontSize: 10 }}>7일 판매</div>
+                <div className="stat-value" style={{ fontSize: 14 }}>{fmtNum(stats.sales_7d)}<span style={{ fontSize: 10, marginLeft: 2 }}>건</span></div>
+              </div>
+              <div className="stat-item">
+                <div className="stat-label" style={{ marginBottom: 1, fontSize: 10 }}>30일 판매</div>
+                <div className="stat-value" style={{ fontSize: 14 }}>{fmtNum(stats.sales_30d)}<span style={{ fontSize: 10, marginLeft: 2 }}>건</span></div>
+              </div>
+            </div>
+          )}
           <button 
             className={`btn ${showDashboard ? 'btn-primary' : 'btn-secondary'}`} 
             onClick={() => setShowDashboard(!showDashboard)}
@@ -829,47 +886,6 @@ function ProjectDetail({ project, onBack, addToast, onOpenTokenModal }: {
         <>
           {showDashboard && stats ? (
             <div className="dashboard-view">
-              <div className="dashboard-header">
-                <div>
-                  <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 4 }}>리서치 통계 대시보드</div>
-                  <div className="project-detail-title gradient-text">{project.name}</div>
-                </div>
-                
-                <div style={{ display: 'flex', gap: 24, background: 'var(--bg-surface)', padding: '8px 20px', borderRadius: 16, border: '1px solid var(--border-light)', boxShadow: 'var(--shadow-sm)', alignItems: 'center' }}>
-                  {/* 통합 7일/30일/90일 버튼 */}
-                  <div style={{ display: 'flex', background: 'rgba(148, 163, 184, 0.1)', padding: 3, borderRadius: 10, marginRight: 8 }}>
-                    {(['7d', '30d', '90d'] as const).map(tf => (
-                      <button 
-                        key={tf}
-                        onClick={() => setSelectedTimeframe(tf)}
-                        style={{
-                          padding: '6px 12px',
-                          borderRadius: '7px',
-                          fontSize: '12px',
-                          fontWeight: 600,
-                          border: 'none',
-                          background: selectedTimeframe === tf ? 'var(--bg-surface)' : 'transparent',
-                          color: selectedTimeframe === tf ? 'var(--accent)' : 'var(--text-muted)',
-                          boxShadow: selectedTimeframe === tf ? 'var(--shadow-sm)' : 'none',
-                          cursor: 'pointer',
-                          transition: 'all 0.2s'
-                        }}
-                      >
-                        {tf === '7d' ? '7일' : (tf === '30d' ? '30일' : '90일')}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="stat-item">
-                    <div className="stat-label" style={{ marginBottom: 2 }}>7일 판매</div>
-                    <div className="stat-value" style={{ fontSize: 18 }}>{fmtNum(stats.sales_7d)}<span style={{ fontSize: 12, marginLeft: 2 }}>건</span></div>
-                  </div>
-                  <div className="stat-item">
-                    <div className="stat-label" style={{ marginBottom: 2 }}>30일 판매</div>
-                    <div className="stat-value" style={{ fontSize: 18 }}>{fmtNum(stats.sales_30d)}<span style={{ fontSize: 12, marginLeft: 2 }}>건</span></div>
-                  </div>
-                </div>
-              </div>
 
               <div className="dashboard-grid">
                 {/* 1열: 플랫폼별 평균 가격 */}
@@ -1057,7 +1073,7 @@ function ProjectDetail({ project, onBack, addToast, onOpenTokenModal }: {
               </div>
 
               {/* 통합 수집 바 섹션 */}
-              <div style={{ marginBottom: 40, borderTop: '1px solid var(--border)', paddingTop: 24 }}>
+              <div style={{ marginBottom: 40, borderTop: '1px solid var(--border)', paddingTop: 24, overflowX: 'auto' }}>
                 <div style={{ 
                   display: 'flex', 
                   alignItems: 'center', 
@@ -1066,7 +1082,8 @@ function ProjectDetail({ project, onBack, addToast, onOpenTokenModal }: {
                   padding: '12px 20px', 
                   borderRadius: 16, 
                   border: '1px solid var(--border)',
-                  boxShadow: 'var(--shadow-sm)'
+                  boxShadow: 'var(--shadow-sm)',
+                  minWidth: 'fit-content'
                 }}>
                   {/* 플랫폼 선택 */}
                   <select 
@@ -1191,24 +1208,24 @@ function ProjectDetail({ project, onBack, addToast, onOpenTokenModal }: {
                       onOpenTokenModal(); 
                     }}
                   >
-                    <IconSettings /> KREAM 인증 관리
+                    <IconSettings style={{ transform: 'translate(-1px, 1px)', marginRight: 4 }} /> KREAM 인증 관리
                   </button>
                 </div>
               </div>
 
               <div className="table-container">
-                <table>
+                <table style={{ tableLayout: 'fixed', minWidth: '1210px' }}>
                   <thead>
                     <tr>
-                      <th style={{ width: 100, cursor: 'pointer' }} onClick={() => requestSort('platform')}>플랫폼 <SortIcon k="platform" /></th>
-                      <th style={{ width: 400, cursor: 'pointer' }} onClick={() => requestSort('product_name')}>상품 정보 <SortIcon k="product_name" /></th>
-                      <th style={{ textAlign: 'right', cursor: 'pointer' }} onClick={() => requestSort('price')}>가격 <SortIcon k="price" /></th>
-                      <th style={{ textAlign: 'center', cursor: 'pointer' }} onClick={() => requestSort('user_condition')}>상태 <SortIcon k="user_condition" /></th>
-                      <th className="text-center" style={{ width: 80 }}>사이즈</th>
-                      <th className="text-center" style={{ width: 160 }}>구성품</th>
-                      <th style={{ textAlign: 'center', cursor: 'pointer' }} onClick={() => requestSort('list_date' as keyof ProjectItemResult)}>등록일 <SortIcon k={'list_date' as keyof ProjectItemResult} /></th>
-                      <th style={{ textAlign: 'center', cursor: 'pointer' }} onClick={() => requestSort('sale_date')}>체결일 <SortIcon k="sale_date" /></th>
-                      <th style={{ width: 60, textAlign: 'right' }}>관리</th>
+                      <th style={{ width: 85, minWidth: 85, textAlign: 'center', cursor: 'pointer' }} onClick={() => requestSort('platform')}>플랫폼 <SortIcon k="platform" /></th>
+                      <th style={{ width: 250, cursor: 'pointer' }} onClick={() => requestSort('product_name')}>상품 정보 <SortIcon k="product_name" /></th>
+                      <th style={{ width: 150, textAlign: 'right', cursor: 'pointer' }} onClick={() => requestSort('price')}>가격 <SortIcon k="price" /></th>
+                      <th style={{ width: 80, textAlign: 'center', cursor: 'pointer' }} onClick={() => requestSort('user_condition')}>상태 <SortIcon k="user_condition" /></th>
+                      <th style={{ width: 80, textAlign: 'center' }} className="text-center">사이즈</th>
+                      <th style={{ width: 100, textAlign: 'center' }} className="text-center">구성품</th>
+                      <th style={{ width: 100, textAlign: 'center', cursor: 'pointer' }} onClick={() => requestSort('list_date' as keyof ProjectItemResult)}>등록일 <SortIcon k={'list_date' as keyof ProjectItemResult} /></th>
+                      <th style={{ width: 100, textAlign: 'center', cursor: 'pointer' }} onClick={() => requestSort('sale_date')}>체결일 <SortIcon k="sale_date" /></th>
+                      <th style={{ width: 80, textAlign: 'center' }}>관리</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1222,7 +1239,7 @@ function ProjectDetail({ project, onBack, addToast, onOpenTokenModal }: {
                         onClick={() => window.open(p.url || getPlatformUrl(p.platform, p.product_id), '_blank')}
                         style={{ cursor: 'pointer' }}
                       >
-                        <td><PlatformBadge platform={p.platform} /></td>
+                        <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}><PlatformBadge platform={p.platform} /></td>
                         <td>
                           <div className="product-cell">
                             {p.image_url ? <img src={p.image_url} alt={p.product_name || ''} className="product-image" referrerPolicy="no-referrer" /> : <div className="product-image" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#555', fontSize: 10 }}>No Img</div>}
@@ -1245,15 +1262,15 @@ function ProjectDetail({ project, onBack, addToast, onOpenTokenModal }: {
                         </td>
                         <td style={{ textAlign: 'right', fontWeight: 600 }}>{fmt(p.price)}</td>
                         <td onClick={e => e.stopPropagation()}><select className="edit-select" value={p.user_condition || ''} onChange={e => handleUpdateSale(p.sale_id, 'user_condition', e.target.value)} style={{ width: '100%' }}><option value="">미정</option><option value="S">S급</option><option value="A">A급</option><option value="B">B급</option><option value="C">C급</option></select></td>
-                        <td className="text-center" onClick={e => e.stopPropagation()}><input className="edit-input input-center" placeholder="사이즈" value={p.user_size || p.size || ''} onChange={e => handleUpdateSale(p.sale_id, 'user_size', e.target.value)} style={{ width: 60 }} /></td>
-                        <td className="text-center" onClick={e => e.stopPropagation()}><input className="edit-input input-center" placeholder="구성품" value={p.user_components || p.components || ''} onChange={e => handleUpdateSale(p.sale_id, 'user_components', e.target.value)} style={{ width: 140 }} /></td>
+                        <td className="text-center" onClick={e => e.stopPropagation()}><input className="edit-input input-center" placeholder="사이즈" value={p.user_size || p.size || ''} onChange={e => handleUpdateSale(p.sale_id, 'user_size', e.target.value)} style={{ width: '100%' }} /></td>
+                        <td className="text-center" onClick={e => e.stopPropagation()}><input className="edit-input input-center" placeholder="구성품" value={p.user_components || p.components || ''} onChange={e => handleUpdateSale(p.sale_id, 'user_components', e.target.value)} style={{ width: '100%' }} /></td>
                         <td style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: 12 }}>
                           <div style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{p.list_date?.slice(2,10) ?? '-'}</div>
                         </td>
                         <td style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: 12 }}>
                           <div style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{p.sale_date?.slice(2,10) ?? '-'}</div>
                         </td>
-                        <td style={{ textAlign: 'right' }}><button className="btn btn-secondary" style={{ padding: '0px 8px', height: 26, fontSize: 11, border: '1px solid var(--red)', color: 'var(--red)' }} onClick={(e) => handleDeleteSale(e, p.sale_id)}>삭제</button></td>
+                        <td style={{ textAlign: 'center' }}><button className="btn btn-secondary" style={{ padding: '0px 8px', height: 26, fontSize: 11, border: '1px solid var(--red)', color: 'var(--red)' }} onClick={(e) => handleDeleteSale(e, p.sale_id)}>삭제</button></td>
                       </tr>
                     ))}
                   </tbody>
@@ -1324,6 +1341,7 @@ export default function App() {
   const [submitting, setSubmitting] = useState(false)
   const [selectedProject, setSelectedProject] = useState<ProjectSummary | null>(null)
   const [showTokenModal, setShowTokenModal] = useState(false)
+  const [appStatus, setAppStatus] = useState<'ON' | 'OFF' | 'checking'>('checking')
   
   // 프로젝트 삭제 모달 상태
   const [deleteProjectTarget, setDeleteProjectTarget] = useState<{ id: number, name: string } | null>(null)
@@ -1354,7 +1372,19 @@ export default function App() {
     }
   }, [addToast])
 
-  useEffect(() => { fetchProjects() }, [fetchProjects])
+  useEffect(() => {
+    const checkStatus = async () => {
+      try {
+        const res = await apiFetch<{ status: string }>('/api/app-status')
+        setAppStatus(res.status === 'OFF' ? 'OFF' : 'ON')
+      } catch (e) {
+        console.error('Status check failed:', e)
+        setAppStatus('ON') // 오류 시 기본 허용
+      }
+    }
+    checkStatus()
+    fetchProjects()
+  }, [fetchProjects])
 
   const createProject = async () => {
     const kw = newKeyword.trim()
@@ -1436,6 +1466,37 @@ export default function App() {
     } catch (e: any) {
       addToast(e.message ?? '삭제 실패', 'error')
     }
+  }
+
+  if (appStatus === 'checking') {
+    return (
+      <div style={{ height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-base)' }}>
+        <div className="spinner" />
+      </div>
+    )
+  }
+
+  if (appStatus === 'OFF') {
+    return (
+      <div className="blocked-overlay">
+        <div className="blocked-card">
+          <div className="blocked-icon-wrap">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+          </div>
+          <div className="blocked-title">프로그램 사용이 일시 중지되었습니다</div>
+          <div className="blocked-desc">
+            보안 정책 또는 시스템 업데이트로 인해 현재 프로그램 사용이 제한된 상태입니다.<br/>
+            추후 공지가 있을 때까지 기다려 주시거나 관리자에게 문의해 주세요.
+          </div>
+          <button className="btn btn-secondary" onClick={() => window.location.reload()} style={{ padding: '0 32px', height: 44, borderRadius: 12 }}>
+            다시 시도하기
+          </button>
+        </div>
+      </div>
+    )
   }
 
   return (

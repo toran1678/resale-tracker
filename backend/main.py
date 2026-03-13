@@ -19,6 +19,8 @@ from typing import Optional
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+import httpx
+import time
 
 import database as db
 
@@ -45,6 +47,27 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# ── 원격 상태 관리 ────────────────────────────────────────────────────────────
+
+KILL_SWITCH_URL = "https://gist.githubusercontent.com/toran1678/b722103b2bfdacbd8c24e311354bc4dc/raw/status.txt"
+_cached_status = {"value": "ON", "expires": 0}
+
+async def get_remote_status():
+    global _cached_status
+    now = time.time()
+    if now < _cached_status["expires"]:
+        return _cached_status["value"]
+    
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            res = await client.get(KILL_SWITCH_URL)
+            status = res.text.strip().upper()
+            _cached_status = {"value": status, "expires": now + 600} # 10분 캐시
+            return status
+    except Exception as e:
+        print(f"[WARN] Kill switch check failed: {e}")
+        return "OFF" # 실패 시 차단 (Fail-Secure)  ON으로 바꾸면 실패 시 차단 X
 
 
 # ── Pydantic 모델 ─────────────────────────────────────────────────────────────
@@ -699,6 +722,12 @@ async def health():
 @app.get("/api/health")
 async def health_check():
     return {"status": "ok"}
+
+
+@app.get("/api/app-status", summary="앱 사용 가능 여부 확인")
+async def check_app_status():
+    status = await get_remote_status()
+    return {"status": status}
 
 
 @app.patch("/api/sales/{sale_id}", summary="매물 정보 수정")
