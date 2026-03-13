@@ -712,6 +712,12 @@ function ProjectDetail({ project, onBack, addToast, onOpenTokenModal }: {
   }, [sortedProducts])
   
   const { min: minPrice, max: maxPrice, avg: avgPrice } = statsSummary
+  
+  const reactiveSales90d = useMemo(() => {
+    if (!stats) return 0;
+    if (selectedPlatform === 'all') return stats.sales_90d;
+    return (stats.trend_stats as any).sales?.['90d']?.[selectedPlatform] || 0;
+  }, [stats, selectedPlatform]);
 
   const downloadExcel = () => {
     if (products.length === 0) return
@@ -1126,7 +1132,7 @@ function ProjectDetail({ project, onBack, addToast, onOpenTokenModal }: {
                 </div>
                 <div className="stat-card glass-card stagger-4">
                   <div className="stat-label">최근 90일 판매 수</div>
-                  <div className="stat-value large">{stats ? fmtNum(stats.sales_90d) : '-'}건</div>
+                  <div className="stat-value large">{stats ? fmtNum(reactiveSales90d) : '-'}건</div>
                 </div>
               </div>
 
@@ -1703,7 +1709,7 @@ export default function App() {
         setAppStatus(res.status === 'OFF' ? 'OFF' : 'ON')
       } catch (e) {
         console.error('Status check failed:', e)
-        setAppStatus('ON') // 오류 시 기본 허용
+        setAppStatus('OFF') // 오류 시 보안을 위해 기본 차단 (Fail-Secure)
       }
     }
     checkStatus()

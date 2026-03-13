@@ -78,7 +78,7 @@ async def get_remote_status():
             return status
     except Exception as e:
         print(f"[WARN] Kill switch check failed: {e}")
-        return "OFF" # 실패 시 차단 (Fail-Secure)  ON으로 바꾸면 실패 시 차단 X
+        return "OFF" # 실패 시 차단 (Fail-Secure) ON으로 바꾸면 실패 시 차단 X
 
 
 # ── Pydantic 모델 ─────────────────────────────────────────────────────────────
