@@ -149,6 +149,7 @@ class ProjectItemResult(BaseModel):
     user_components: Optional[str] = None
     user_size: Optional[str] = None
     list_date: Optional[str] = None
+    is_favorite: Optional[int] = 0
 
 
 class ProductDetail(ProductSummary):
@@ -240,6 +241,7 @@ class SaleUpdate(BaseModel):
     user_condition: Optional[str] = None
     user_components: Optional[str] = None
     user_size: Optional[str] = None
+    is_favorite: Optional[int] = None
 
 
 class ProjectCollectResult(BaseModel):

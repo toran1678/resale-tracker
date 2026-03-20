@@ -148,6 +148,7 @@ def init_db():
             user_components TEXT,
             user_size       TEXT,
             list_date       TEXT,
+            is_favorite     INTEGER NOT NULL DEFAULT 0,
             UNIQUE (platform, product_id, listing_id, sale_date, list_date, size, price, fast_delivery, url)
         );
         CREATE INDEX IF NOT EXISTS idx_sales_lookup
@@ -199,11 +200,14 @@ def _migrate(conn: sqlite3.Connection):
         # 필요한 모든 컬럼이 선행하여 존재하는지 확인
         required_cols = [
             "url", "condition", "components", "image_url", "product_name",
-            "user_condition", "user_components", "user_size", "list_date", "listing_id"
+            "user_condition", "user_components", "user_size", "list_date", "listing_id", "is_favorite"
         ]
         for col_name in required_cols:
             try:
-                conn.execute(f"ALTER TABLE sales_history ADD COLUMN {col_name} TEXT")
+                if col_name == "is_favorite":
+                    conn.execute(f"ALTER TABLE sales_history ADD COLUMN {col_name} INTEGER NOT NULL DEFAULT 0")
+                else:
+                    conn.execute(f"ALTER TABLE sales_history ADD COLUMN {col_name} TEXT")
             except sqlite3.OperationalError:
                 pass
 
@@ -228,17 +232,18 @@ def _migrate(conn: sqlite3.Connection):
                 user_components TEXT,
                 user_size       TEXT,
                 list_date       TEXT,
+                is_favorite     INTEGER NOT NULL DEFAULT 0,
                 UNIQUE (platform, product_id, listing_id, sale_date, list_date, size, price, fast_delivery, url)
             );
             INSERT OR IGNORE INTO sales_history_new (
                 id, platform, product_id, listing_id, sale_date, size, price, fast_delivery, 
                 condition, components, url, image_url, product_name, 
-                user_condition, user_components, user_size, list_date
+                user_condition, user_components, user_size, list_date, is_favorite
             )
             SELECT 
                 id, platform, product_id, listing_id, sale_date, size, price, fast_delivery, 
                 condition, components, url, image_url, product_name, 
-                user_condition, user_components, user_size, list_date
+                user_condition, user_components, user_size, list_date, COALESCE(is_favorite, 0)
             FROM sales_history;
             DROP TABLE sales_history;
             ALTER TABLE sales_history_new RENAME TO sales_history;
@@ -602,7 +607,8 @@ def get_project_results(project_id: int) -> list[dict]:
                 s.user_condition,
                 s.user_components,
                 s.user_size,
-                s.list_date
+                s.list_date,
+                s.is_favorite
             FROM sales_history s
             JOIN products p ON s.platform = p.platform AND s.product_id = p.product_id
             WHERE p.project_id = ?
@@ -659,8 +665,8 @@ def delete_product(platform: str, product_id: str) -> bool:
         )
         return cur.rowcount > 0
 def update_sale_item(sale_id: int, data: dict) -> bool:
-    """사용자가 수정한 매물 정보(상태, 구성품, 사이즈)를 저장한다."""
-    allowed_keys = {"user_condition", "user_components", "user_size"}
+    """사용자가 수정한 매물 정보(상태, 구성품, 사이즈, 즐겨찾기)를 저장한다."""
+    allowed_keys = {"user_condition", "user_components", "user_size", "is_favorite"}
     update_parts = []
     params = []
     

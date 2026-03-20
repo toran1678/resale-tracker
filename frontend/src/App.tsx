@@ -60,6 +60,7 @@ interface ProjectItemResult {
   user_components: string | null
   user_size: string | null
   list_date: string | null
+  is_favorite?: number
 }
 
 interface Toast { id: number; message: string; type: 'success' | 'error' | 'info' }
@@ -131,6 +132,12 @@ const IconExternal = () => (
 
 const IconSearch = ({ style }: { style?: React.CSSProperties }) => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={style}><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+)
+
+const IconStar = ({ fill, style }: { fill?: boolean, style?: React.CSSProperties }) => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill={fill ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={style}>
+    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+  </svg>
 )
 
 const IconSort = ({ active, direction }: { active?: boolean, direction?: 'asc' | 'desc' }) => (
@@ -597,6 +604,30 @@ function ProjectDetail({ project, onBack, addToast, onOpenTokenModal }: {
     }
   }
 
+  const handleToggleFavorite = async (e: React.MouseEvent, item: ProjectItemResult) => {
+    e.stopPropagation()
+    const newValue = item.is_favorite === 1 ? 0 : 1
+    
+    // 낙관적 업데이트
+    setProducts(prev => prev.map(p => 
+      p.sale_id === item.sale_id ? { ...p, is_favorite: newValue } : p
+    ))
+
+    try {
+      await apiFetch(`/api/sales/${item.sale_id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ is_favorite: newValue })
+      })
+    } catch (e: any) {
+      addToast('즐겨찾기 업데이트 실패: ' + e.message, 'error')
+      // 원복
+      setProducts(prev => prev.map(p => 
+        p.sale_id === item.sale_id ? { ...p, is_favorite: item.is_favorite } : p
+      ))
+    }
+  }
+
   const openBulkDelete = () => {
     if (filterMinPrice === '' && filterMaxPrice === '') {
       addToast('최저 또는 최고 시세를 입력해주세요.', 'info')
@@ -670,9 +701,13 @@ function ProjectDetail({ project, onBack, addToast, onOpenTokenModal }: {
 
   // 필터링 및 정렬 적용 (useMemo로 최적화)
   const filteredProducts = useMemo(() => {
-    return selectedPlatform === 'all' 
-      ? products 
-      : products.filter(p => p.platform === selectedPlatform)
+    let items = products
+    if (selectedPlatform === 'favorites') {
+      items = items.filter(p => p.is_favorite === 1)
+    } else if (selectedPlatform !== 'all') {
+      items = items.filter(p => p.platform === selectedPlatform)
+    }
+    return items
   }, [products, selectedPlatform])
 
   const sortedProducts = useMemo(() => {
@@ -803,12 +838,21 @@ function ProjectDetail({ project, onBack, addToast, onOpenTokenModal }: {
   const sizeChartData = useMemo(() => {
     if (!stats) return { labels: [], datasets: [] };
     
-    const dist = selectedSizePlatform === 'overall' 
+    const rawDist = selectedSizePlatform === 'overall' 
       ? stats.size_distribution.overall 
       : (stats.size_distribution.by_platform[selectedSizePlatform] || {});
     
-    // 사이즈 정렬 (숫자형은 오름차순, 나머지는 그대로)
+    // N/A, 빈값 등을 FREE로 통합하여 집계
+    const dist: Record<string, number> = {};
+    Object.entries(rawDist).forEach(([size, count]) => {
+      const label = (size === 'N/A' || size === '' || size === 'null' || size?.toLowerCase() === 'free') ? 'FREE' : size;
+      dist[label] = (dist[label] || 0) + count;
+    });
+
+    // 사이즈 정렬
     const labels = Object.keys(dist).sort((a, b) => {
+      if (a === 'FREE') return -1;
+      if (b === 'FREE') return 1;
       const aNum = parseInt(a);
       const bNum = parseInt(b);
       if (!isNaN(aNum) && !isNaN(bNum)) return aNum - bNum;
@@ -1139,14 +1183,14 @@ function ProjectDetail({ project, onBack, addToast, onOpenTokenModal }: {
               {/* 플랫폼 필터 및 시세 범위 설정 */}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                  {['all', 'bunjang', 'joonggonara', 'kream', 'gugus', 'fruits'].map(plat => (
+                  {['all', 'bunjang', 'joonggonara', 'kream', 'gugus', 'fruits', 'favorites'].map(plat => (
                     <button 
                       key={plat}
                       className={`btn ${selectedPlatform === plat ? 'btn-primary' : 'btn-secondary'}`}
                       onClick={() => setSelectedPlatform(plat)}
                       style={{ textTransform: 'capitalize' }}
                     >
-                      {plat === 'all' ? '전체' : (plat === 'bunjang' ? '번개장터' : (plat === 'joonggonara' ? '중고나라' : plat.toUpperCase()))}
+                      {plat === 'all' ? '전체' : (plat === 'favorites' ? '즐겨찾기' : (plat === 'bunjang' ? '번개장터' : (plat === 'joonggonara' ? '중고나라' : plat.toUpperCase())))}
                     </button>
                   ))}
                 </div>
@@ -1370,14 +1414,14 @@ function ProjectDetail({ project, onBack, addToast, onOpenTokenModal }: {
                 <table style={{ tableLayout: 'fixed', minWidth: '1210px' }}>
                   <thead>
                     <tr>
-                      <th style={{ width: 85, minWidth: 85, textAlign: 'center', cursor: 'pointer' }} onClick={() => requestSort('platform')}>플랫폼 <SortIcon k="platform" /></th>
-                      <th style={{ width: 250, cursor: 'pointer' }} onClick={() => requestSort('product_name')}>상품 정보 <SortIcon k="product_name" /></th>
-                      <th style={{ width: 150, textAlign: 'right', cursor: 'pointer' }} onClick={() => requestSort('price')}>가격 <SortIcon k="price" /></th>
-                      <th style={{ width: 80, textAlign: 'center', cursor: 'pointer' }} onClick={() => requestSort('user_condition')}>상태 <SortIcon k="user_condition" /></th>
-                      <th style={{ width: 80, textAlign: 'center' }} className="text-center">사이즈</th>
-                      <th style={{ width: 100, textAlign: 'center' }} className="text-center">구성품</th>
-                      <th style={{ width: 100, textAlign: 'center', cursor: 'pointer' }} onClick={() => requestSort('list_date' as keyof ProjectItemResult)}>등록일 <SortIcon k={'list_date' as keyof ProjectItemResult} /></th>
-                      <th style={{ width: 100, textAlign: 'center', cursor: 'pointer' }} onClick={() => requestSort('sale_date')}>체결일 <SortIcon k="sale_date" /></th>
+                      <th style={{ width: 85, minWidth: 85, textAlign: 'center', cursor: 'pointer', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }} onClick={() => requestSort('platform')}>플랫폼 <SortIcon k="platform" /></th>
+                      <th style={{ width: 250, cursor: 'pointer', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }} onClick={() => requestSort('product_name')}>상품 정보 <SortIcon k="product_name" /></th>
+                      <th style={{ width: 150, textAlign: 'right', cursor: 'pointer', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }} onClick={() => requestSort('price')}>가격 <SortIcon k="price" /></th>
+                      <th style={{ width: 80, textAlign: 'center', cursor: 'pointer', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }} onClick={() => requestSort('user_condition')}>상태 <SortIcon k="user_condition" /></th>
+                      <th style={{ width: 80, textAlign: 'center', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }} className="text-center">사이즈</th>
+                      <th style={{ width: 100, textAlign: 'center', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }} className="text-center">구성품</th>
+                      <th style={{ width: 100, textAlign: 'center', cursor: 'pointer', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }} onClick={() => requestSort('list_date' as keyof ProjectItemResult)}>등록일 <SortIcon k={'list_date' as keyof ProjectItemResult} /></th>
+                      <th style={{ width: 100, textAlign: 'center', cursor: 'pointer', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }} onClick={() => requestSort('sale_date')}>체결일 <SortIcon k="sale_date" /></th>
                       <th style={{ width: 80, textAlign: 'center' }}>관리</th>
                     </tr>
                   </thead>
@@ -1396,8 +1440,8 @@ function ProjectDetail({ project, onBack, addToast, onOpenTokenModal }: {
                         <td>
                           <div className="product-cell">
                             {p.image_url ? <img src={p.image_url} alt={p.product_name || ''} className="product-image" referrerPolicy="no-referrer" /> : <div className="product-image" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#555', fontSize: 10 }}>No Img</div>}
-                            <div className="product-info">
-                              <div className="product-name-kr" style={{ maxWidth: 460, display: 'flex', alignItems: 'center', gap: 4 }}>
+                            <div className="product-info" style={{ overflow: 'hidden', flex: 1 }}>
+                              <div className="product-name-kr" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                                 <span style={{ 
                                   whiteSpace: 'nowrap', 
                                   overflow: 'hidden', 
@@ -1409,7 +1453,12 @@ function ProjectDetail({ project, onBack, addToast, onOpenTokenModal }: {
                                 </span>
                                 <IconExternal />
                               </div>
-                              <div className="product-name-en">{p.product_id}</div>
+                              <div className="product-name-en" style={{ 
+                                whiteSpace: 'nowrap', 
+                                overflow: 'hidden', 
+                                textOverflow: 'ellipsis',
+                                fontSize: '10px'
+                              }}>{p.product_id}</div>
                             </div>
                           </div>
                         </td>
@@ -1423,7 +1472,38 @@ function ProjectDetail({ project, onBack, addToast, onOpenTokenModal }: {
                         <td style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: 12 }}>
                           <div style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{p.sale_date?.slice(2,10) ?? '-'}</div>
                         </td>
-                        <td style={{ textAlign: 'center' }}><button className="btn btn-secondary" style={{ padding: '0px 8px', height: 26, fontSize: 11, border: '1px solid var(--red)', color: 'var(--red)' }} onClick={(e) => handleDeleteSale(e, p.sale_id)}>삭제</button></td>
+                        <td style={{ textAlign: 'center' }}>
+                          <div style={{ display: 'flex', gap: 4, justifyContent: 'center', alignItems: 'center' }}>
+                            <button 
+                              className={`btn-icon ${p.is_favorite === 1 ? 'active' : ''}`}
+                              onClick={(e) => handleToggleFavorite(e, p)}
+                              title="즐겨찾기"
+                              style={{ 
+                                color: p.is_favorite === 1 ? '#f59e0b' : 'var(--text-muted)',
+                                padding: '6px',
+                                borderRadius: '50%',
+                                backgroundColor: p.is_favorite === 1 ? 'rgba(245, 158, 11, 0.1)' : 'transparent',
+                                transition: 'all 0.2s ease',
+                                border: 'none',
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center'
+                              }}
+                              onMouseOver={(e) => {
+                                e.currentTarget.style.backgroundColor = 'rgba(245, 158, 11, 0.2)';
+                                e.currentTarget.style.transform = 'scale(1.1)';
+                              }}
+                              onMouseOut={(e) => {
+                                e.currentTarget.style.backgroundColor = p.is_favorite === 1 ? 'rgba(245, 158, 11, 0.1)' : 'transparent';
+                                e.currentTarget.style.transform = 'scale(1)';
+                              }}
+                            >
+                              <IconStar fill={p.is_favorite === 1} style={{ width: 16, height: 16 }} />
+                            </button>
+                            <button className="btn btn-secondary" style={{ padding: '0px 8px', height: 26, fontSize: 11, border: '1px solid var(--red)', color: 'var(--red)' }} onClick={(e) => handleDeleteSale(e, p.sale_id)}>삭제</button>
+                          </div>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
