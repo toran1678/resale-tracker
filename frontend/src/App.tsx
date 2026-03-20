@@ -113,6 +113,10 @@ const IconSettings = ({ style }: { style?: React.CSSProperties }) => (
 )
 
 
+const IconFilter = ({ style }: { style?: React.CSSProperties }) => (
+  <svg style={style} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 3H2m3.38 5.91L10 15v5l4 2v-7l4.62-6.09a1 1 0 0 0-.12-1.28A1 1 0 0 0 17.75 3H6.25a1 1 0 0 0-.87.91z"/></svg>
+)
+
 const IconX = ({ style }: { style?: React.CSSProperties }) => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={style}><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
 )
@@ -446,6 +450,8 @@ function ProjectDetail({ project, onBack, addToast, onOpenTokenModal }: {
   const [showPreview, setShowPreview] = useState(false)
   const [previewData, setPreviewData] = useState<ProductPreview | null>(null)
   const [showDashboard, setShowDashboard] = useState(false)
+  const [selectedCondition, setSelectedCondition] = useState<string>('all')
+  const [showConditionDropdown, setShowConditionDropdown] = useState(false)
   const [loading, setLoading] = useState(true)
   
   // 통계
@@ -707,8 +713,18 @@ function ProjectDetail({ project, onBack, addToast, onOpenTokenModal }: {
     } else if (selectedPlatform !== 'all') {
       items = items.filter(p => p.platform === selectedPlatform)
     }
+
+    // 상태(등급) 필터링 추가
+    if (selectedCondition !== 'all') {
+      if (selectedCondition === 'none') {
+        items = items.filter(p => !p.user_condition || p.user_condition === '')
+      } else {
+        items = items.filter(p => p.user_condition === selectedCondition)
+      }
+    }
+
     return items
-  }, [products, selectedPlatform])
+  }, [products, selectedPlatform, selectedCondition])
 
   const sortedProducts = useMemo(() => {
     let items = [...filteredProducts]
@@ -1416,8 +1432,81 @@ function ProjectDetail({ project, onBack, addToast, onOpenTokenModal }: {
                     <tr>
                       <th style={{ width: 85, minWidth: 85, textAlign: 'center', cursor: 'pointer', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }} onClick={() => requestSort('platform')}>플랫폼 <SortIcon k="platform" /></th>
                       <th style={{ width: 250, cursor: 'pointer', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }} onClick={() => requestSort('product_name')}>상품 정보 <SortIcon k="product_name" /></th>
-                      <th style={{ width: 150, textAlign: 'right', cursor: 'pointer', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }} onClick={() => requestSort('price')}>가격 <SortIcon k="price" /></th>
-                      <th style={{ width: 80, textAlign: 'center', cursor: 'pointer', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }} onClick={() => requestSort('user_condition')}>상태 <SortIcon k="user_condition" /></th>
+                      <th style={{ width: 120, textAlign: 'right', cursor: 'pointer', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }} onClick={() => requestSort('price')}>가격 <SortIcon k="price" /></th>
+                      <th style={{ width: 100, textAlign: 'center', position: 'relative' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+                          <span style={{ cursor: 'pointer' }} onClick={() => requestSort('user_condition')}>상태</span>
+                          <SortIcon k="user_condition" />
+                          <button 
+                            onClick={(e) => { e.stopPropagation(); setShowConditionDropdown(!showConditionDropdown); }}
+                            style={{ 
+                              background: 'transparent', 
+                              border: 'none', 
+                              padding: '2px', 
+                              cursor: 'pointer',
+                              display: 'flex',
+                              alignItems: 'center',
+                              color: selectedCondition !== 'all' ? 'var(--accent)' : 'var(--text-muted)',
+                              transition: 'all 0.2s'
+                            }}
+                            title="상태 필터"
+                          >
+                            <IconFilter style={{ width: 14, height: 14 }} />
+                          </button>
+                        </div>
+                        
+                        {showConditionDropdown && (
+                          <>
+                            <div 
+                              style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: 998 }} 
+                              onClick={() => setShowConditionDropdown(false)}
+                            />
+                            <div className="glass-card" style={{ 
+                              position: 'absolute', 
+                              top: '100%', 
+                              right: 0, 
+                              zIndex: 999, 
+                              minWidth: 120, 
+                              padding: '8px 4px', 
+                              marginTop: 4,
+                              boxShadow: 'var(--shadow-lg)',
+                              border: '1px solid var(--border)',
+                              textAlign: 'left'
+                            }}>
+                              {[
+                                { val: 'all', label: '전체 (All)' },
+                                { val: 'S', label: 'S급' },
+                                { val: 'A', label: 'A급' },
+                                { val: 'B', label: 'B급' },
+                                { val: 'C', label: 'C급' },
+                                { val: 'none', label: '미정' }
+                              ].map(opt => (
+                                <div 
+                                  key={opt.val}
+                                  className={`dropdown-item ${selectedCondition === opt.val ? 'active' : ''}`}
+                                  style={{ 
+                                    padding: '8px 12px', 
+                                    cursor: 'pointer', 
+                                    fontSize: 12, 
+                                    fontWeight: selectedCondition === opt.val ? 700 : 500,
+                                    color: selectedCondition === opt.val ? 'var(--accent)' : 'var(--text-primary)',
+                                    borderRadius: 6,
+                                    margin: '2px 4px'
+                                  }}
+                                  onClick={() => {
+                                    setSelectedCondition(opt.val);
+                                    setShowConditionDropdown(false);
+                                  }}
+                                  onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(148, 163, 184, 0.1)'}
+                                  onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
+                                >
+                                  {opt.label}
+                                </div>
+                              ))}
+                            </div>
+                          </>
+                        )}
+                      </th>
                       <th style={{ width: 80, textAlign: 'center', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }} className="text-center">사이즈</th>
                       <th style={{ width: 100, textAlign: 'center', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }} className="text-center">구성품</th>
                       <th style={{ width: 100, textAlign: 'center', cursor: 'pointer', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }} onClick={() => requestSort('list_date' as keyof ProjectItemResult)}>등록일 <SortIcon k={'list_date' as keyof ProjectItemResult} /></th>
