@@ -2,7 +2,7 @@ import datetime
 import urllib.parse
 from datetime import timezone, timedelta
 from typing import Dict, Any
-from curl_cffi import requests
+import requests
 
 def get_now_kst() -> datetime.datetime:
     """한국 표준시(KST) 기준 현재 시간 반환"""
@@ -49,10 +49,9 @@ def get_joonggonara_data(keyword: str, max_pages: int = 50) -> Dict[str, Any]:
         }
         
         try:
-            res = requests.post(url, headers=headers, json=payload, impersonate="chrome110")
+            res = requests.post(url, headers=headers, json=payload, proxies={})
             if res.status_code != 200:
-                print(f"[joonggonara] Page {page} failed: {res.status_code}")
-                break
+                raise Exception(f"[joonggonara] API request failed with status {res.status_code}: {res.text[:100]}")
                 
             data = res.json()
             items = data.get("data", {}).get("items", [])
@@ -90,6 +89,8 @@ def get_joonggonara_data(keyword: str, max_pages: int = 50) -> Dict[str, Any]:
                 break # 마지막 페이지면 종료
                 
         except Exception as e:
+            if page == 0:
+                raise e
             print(f"[joonggonara] Page {page} Error: {e}")
             break
 

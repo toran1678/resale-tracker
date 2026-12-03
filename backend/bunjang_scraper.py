@@ -2,7 +2,7 @@ import datetime
 import urllib.parse
 import time
 from typing import Dict, Any
-from curl_cffi import requests
+import requests
 
 def get_bunjang_data(keyword: str, max_pages: int = 50) -> Dict[str, Any]:
     """
@@ -27,10 +27,9 @@ def get_bunjang_data(keyword: str, max_pages: int = 50) -> Dict[str, Any]:
     for page in range(max_pages):
         url = f"https://api.bunjang.co.kr/api/1/find_v2.json?q={encoded_keyword}&order=date&page={page}&request_id=20240324141604&stat_device=w&n=50&stat_category_required=1&req_ref=search&version=4"
         try:
-            res = requests.get(url, headers=headers, impersonate="chrome110")
+            res = requests.get(url, headers=headers, proxies={})
             if res.status_code != 200:
-                print(f"[bunjang] Page {page} failed: {res.status_code}")
-                break
+                raise Exception(f"[bunjang] API request failed with status {res.status_code}: {res.text[:100]}")
                 
             data = res.json()
             list_data = data.get("list", [])
@@ -51,6 +50,8 @@ def get_bunjang_data(keyword: str, max_pages: int = 50) -> Dict[str, Any]:
             time.sleep(0.5) # API 부하 방지
             
         except Exception as e:
+            if page == 0: # 첫 페이지부터 에러면 치명적
+                raise e
             print(f"[bunjang] Page {page} Error:", e)
             break
 

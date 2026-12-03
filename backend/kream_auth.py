@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Optional
 from datetime import datetime, timezone, timedelta
 from playwright.sync_api import sync_playwright
-from curl_cffi import requests as cffi_requests
+import requests
 
 TOKEN_FILE = Path(__file__).parent / "kream_token.json"
 
@@ -49,10 +49,9 @@ def load_token() -> Optional[str]:
 
 def verify_token(token: str) -> bool:
     """토큰 유효성 확인 - 체결 내역 API 테스트"""
-    r = cffi_requests.get(
+    r = requests.get(
         "https://api.kream.co.kr/api/p/products/33229/sales?per_page=1",
-        headers=build_headers(token),
-        impersonate="chrome120"
+        headers=build_headers(token)
     )
     return r.status_code == 200
 
@@ -140,7 +139,7 @@ def login():
 def get_sales(product_id: str, token: str, per_page: int = 30):
     """체결 내역 조회"""
     url = f"https://api.kream.co.kr/api/p/products/{product_id}/sales?per_page={per_page}"
-    r = cffi_requests.get(url, headers=build_headers(token), impersonate="chrome120")
+    r = requests.get(url, headers=build_headers(token))
     print(f"[Sales] Status: {r.status_code}")
     if r.status_code == 200:
         return r.json()

@@ -3,7 +3,7 @@ import json
 import datetime
 import os
 from typing import Dict, Any, List, Optional
-from curl_cffi import requests
+import requests
 
 def get_now_kst() -> datetime.datetime:
     """한국 표준시(KST) 기준 현재 시간 반환"""
@@ -75,7 +75,7 @@ def get_fruits_data(keyword: str, max_pages: int = 1) -> Dict[str, Any]:
         }
 
         try:
-            res = requests.post(url, headers=headers, json=payload, impersonate="chrome110")
+            res = requests.post(url, headers=headers, json=payload)
             if res.status_code != 200:
                 print(f"[Fruits] Error: {res.status_code}")
                 break

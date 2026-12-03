@@ -73,3 +73,7 @@ backend/dist/
 # 디버그/임시 스크립트
 backend/test/
 debug_*.py
+
+# Agent
+.agent/
+.agents/

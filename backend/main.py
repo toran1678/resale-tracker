@@ -23,6 +23,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 import httpx
 import time
+import sys
 
 import database as db
 
@@ -57,6 +58,24 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     return JSONResponse(
         status_code=422,
         content={"detail": exc.errors(), "body": str(await request.body())},
+    )
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    import traceback
+    error_msg = f"Unhandled Exception: {str(exc)}"
+    print(f"[ERROR] {error_msg}")
+    print(traceback.format_exc())
+    
+    # 보안상 운영 환경에서는 상세 정보를 숨기는 것이 좋지만, 
+    # 현재는 배포 후 오류 진단이 중요하므로 상세 메시지를 포함합니다.
+    return JSONResponse(
+        status_code=500,
+        content={
+            "detail": error_msg,
+            "type": type(exc).__name__,
+            "traceback": traceback.format_exc() if not getattr(sys, 'frozen', False) else "Logs are available in the terminal."
+        }
     )
 
 # ── 원격 상태 관리 ────────────────────────────────────────────────────────────
@@ -563,7 +582,7 @@ async def remove_project(project_id: int):
 )
 async def collect_project(
     project_id: int,
-    max_pages: int = Query(3, description="페이지 수 (번개장터·중고나라)"),
+    max_pages: int = Query(3, description="페이지 수 (Gugus: 페이지당 20건, Others: 페이지당 50건)"),
 ):
     project = db.get_project(project_id)
     if not project:
@@ -677,7 +696,7 @@ async def commit_results(body: CommitRequest):
 async def collect_product(
     platform: str,
     product_id: str,
-    max_pages: int = Query(1, description="페이지 수 (Gugus/Fruits Batch 적용, 기본 1)"),
+    max_pages: int = Query(1, description="페이지 수 (Gugus: 페이지당 20건, Others: 페이지당 50건)"),
 ):
     return _collect_single(platform, product_id, max_pages)
 
@@ -766,6 +785,87 @@ async def delete_sale(sale_id: int):
 async def delete_sales_bulk(body: BulkDeleteRequest):
     count = db.delete_sale_items(body.sale_ids)
     return {"message": f"{count}건 삭제 완료", "deleted_count": count}
+
+
+# ── 디버깅/진단 엔드포인트 ──────────────────────────────────────────────────
+
+@app.get("/api/debug/dns", summary="DNS 해성 테스트")
+async def debug_dns(host: str = Query("google.com")):
+    import socket
+    try:
+        ais = socket.getaddrinfo(host, None)
+        ips = list(set([res[4][0] for res in ais]))
+        return {
+            "status": "success",
+            "host": host,
+            "ips": ips,
+            "message": "DNS resolution successful"
+        }
+    except Exception as e:
+        return {
+            "status": "error",
+            "host": host,
+            "error_type": type(e).__name__,
+            "message": str(e)
+        }
+
+@app.get("/api/debug/connect", summary="HTTP 연결 테스트")
+async def debug_connect(url: str = Query("https://google.com")):
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            res = await client.get(url)
+            return {
+                "status": "success",
+                "url": url,
+                "status_code": res.status_code,
+                "message": "Connection successful via httpx"
+            }
+    except Exception as e:
+        return {
+            "status": "error",
+            "url": url,
+            "error_type": type(e).__name__,
+            "message": str(e)
+        }
+
+@app.get("/api/debug/curl-resolve", summary="curl_cffi 수동 DNS 테스트")
+async def debug_curl_resolve(host: str = Query("api.bunjang.co.kr"), path: str = Query("/")):
+    import socket
+    from curl_cffi import requests as cffi_requests
+    try:
+        # 1. 시스템 DNS로 먼저 해결
+        ais = socket.getaddrinfo(host, None)
+        ip = ais[0][4][0]
+        
+        # 2. curl_cffi Session 사용 (resolve는 사실 Curl 객체 옵션이라 직접 넘기기 까다로울 수 있음)
+        # 대신 URL을 IP로 바꾸고 Host 헤더를 수동으로 넣는 방식 시도
+        url = f"https://{ip}{path}"
+        headers = {"Host": host}
+        
+        # SSL 검증을 끄거나 SNI 설정을 해야 함 (curl_cffi에서는 verify=False 가능)
+        res = cffi_requests.get(
+            url, 
+            headers=headers, 
+            impersonate="chrome120", 
+            timeout=10, 
+            proxies={}, 
+            verify=False # IP로 접속하므로 인증서 불일치 발생 방지
+        )
+        
+        return {
+            "status": "success",
+            "host": host,
+            "resolved_ip": ip,
+            "status_code": res.status_code,
+            "message": "Connection successful via IP + Host header (SSL Verify Disabled)"
+        }
+    except Exception as e:
+        return {
+            "status": "error",
+            "host": host,
+            "error_type": type(e).__name__,
+            "message": str(e)
+        }
 
 
 @app.post("/api/settings/kream-token", summary="KREAM 토큰 저장")

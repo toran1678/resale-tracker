@@ -1,0 +1,308 @@
+Request: GET https://www.gugus.co.kr/search/viewSearchList?searchTerm=%EB%82%98%EC%9D%B4%ED%82%A4
+Response: https://www.gugus.co.kr/search/viewSearchList?searchTerm=%EB%82%98%EC%9D%B4%ED%82%A4 - 500
+Body snippet: <!DOCTYPE html>
+<html lang="en">
+      
+    <!--공통 JS / CSS 영역을 관리하는 환경 영역-->
+    <html lang="en">
+<head>
+  <!-- Google Ads -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=AW-1063661904"></script>
+  <!-- Google GA4 -->
+  <script async src="https://www.googletagmanager.com/gtag/j
+
+Request: GET https://pixelfnt-us.dsp-api.moloco.com/v1/cm/init?source=MOLOCO_PIXEL?mlc_cm
+Request: GET https://astg.widerplanet.com/delivery/storage
+Request: GET https://astg.widerplanet.com/delivery/wpc.php?v=1&ver=4.0&r=1&md=bs&ty=Home&ti=20812&device=web&charset=UTF-8&tc=1775720290956&loc=https%3A%2F%2Fwww.gugus.co.kr%2Fsearch%2FviewSearchList%3FsearchTerm%3D%25EB%2582%2598%25EC%259D%25B4%25ED%2582%25A4&amver=20260213035406
+Request: POST https://pixelfnt-us.dsp-api.moloco.com/v1/pixels/moloco/events?pixel_id=nxt-squidpxl
+Payload: {"mtid":"","event_id":"c8760ade-3ca4-4d15-bf7f-7ffc19e38c03","event_name":"Home","client_id":".","event_timestamp":1775720290958,"event_elapsed_time":7,"event_props":"{\"page_type\":\"Home\",\"advertiser_id\":\"20812\"}","source_url":"https://www.gugus.co.kr/search/viewSearchList?searchTerm=%EB%82%98%EC%9D%B4%ED%82%A4","referrer_url":"","user":{},"device":{"user_agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/145.0.7632.6 Safari/537.36","sc
+Request: GET https://pixelfnt-us.dsp-api.moloco.com/v1/cm/init?source=MOLOCO_PIXEL?mlc_cm
+Request: GET https://astg.widerplanet.com/delivery/storage
+Response: https://astg.widerplanet.com/delivery/storage - 200
+Response: https://astg.widerplanet.com/delivery/storage - 200
+Request: GET https://www.gugus.co.kr/assets/vendors/pretendard-1.3.9/font/Pretendard-Regular-76a1283c27610a9ad7d6940b9b174e46.woff2
+Request: GET https://www.gugus.co.kr/assets/vendors/pretendard-1.3.9/font/Pretendard-Light-6e125543eff1bb5e7dde302f1f50a7b0.woff2
+Request: GET https://www.gugus.co.kr/assets/vendors/pretendard-1.3.9/font/Pretendard-Medium-65d0a735617322a4fe0bcc5350642159.woff2
+Request: POST https://wcs.naver.com/b
+Payload: {"wa":"s_2e82a03e7cb8","u":"https://www.gugus.co.kr/search/viewSearchList?searchTerm=%EB%82%98%EC%9D%B4%ED%82%A4","e":"","bt":-1,"os":"Win32","ln":"ko","sr":"1280x720","bw":1280,"bh":720,"c":24,"j":"N","jv":"1.8","k":"Y","ct":"","cs":"UTF-8","tl":"%EA%B5%AC%EA%B5%AC%EC%8A%A4%20-%20No.1%20%EC%A4%91%EA%B3%A0%20%EB%AA%85%ED%92%88%20%ED%94%8C%EB%9E%AB%ED%8F%BC","vs":"0.8.18","nt":1775720290966,"fwb":"59d2IKUc3ir0n08J2bB9py.1775720290941","ext":"{\"wot\":508}"}
+Request: GET https://kn.acrosspf.com/across_adn_uids.ad
+Response: https://astg.widerplanet.com/delivery/wpc.php?v=1&ver=4.0&r=1&md=bs&ty=Home&ti=20812&device=web&charset=UTF-8&tc=1775720290956&loc=https%3A%2F%2Fwww.gugus.co.kr%2Fsearch%2FviewSearchList%3FsearchTerm%3D%25EB%2582%2598%25EC%259D%25B4%25ED%2582%25A4&amver=20260213035406 - 200
+Response: https://wcs.naver.com/b - 204
+Body snippet: /*<![CDATA[*/
+(function(w) {
+    var wg = w.document.getElementById('wp_tg_cts');
+    function doPair(url) {
+        if (wg == null) { return; }
+        (function(_url) {
+            var frm = w.document.createElement('IFRAME');
+            frm.width = '1px';
+            frm.height = '1px';
+        
+
+Response: https://pixelfnt-us.dsp-api.moloco.com/v1/cm/init?source=MOLOCO_PIXEL?mlc_cm - 200
+Response: https://www.gugus.co.kr/assets/vendors/pretendard-1.3.9/font/Pretendard-Medium-65d0a735617322a4fe0bcc5350642159.woff2 - 200
+Response: https://www.gugus.co.kr/assets/vendors/pretendard-1.3.9/font/Pretendard-Light-6e125543eff1bb5e7dde302f1f50a7b0.woff2 - 200
+Request: POST https://www.gugus.co.kr/log
+Payload: {"routeUrl":"/search/viewSearchList","getParam":"?searchTerm=나이키","referrerUrl":""}
+Response: https://www.gugus.co.kr/assets/vendors/pretendard-1.3.9/font/Pretendard-Regular-76a1283c27610a9ad7d6940b9b174e46.woff2 - 200
+Request: POST https://www.gugus.co.kr/dp/main/selectListGnbMenu
+Payload: {"dspCtgrNo":1001,"menuCtgrNo":null}
+Request: GET https://www.gugus.co.kr/sr/popular-search-word?_=1775720290852
+Response: https://www.gugus.co.kr/sr/popular-search-word?_=1775720290852 - 200
+Request: GET https://www.gugus.co.kr/assets/vendors/pretendard-1.3.9/font/Pretendard-SemiBold-d3b288a528801dae385d6f104693e022.woff2
+Request: POST https://www.gugus.co.kr/myNotification/totalCountMyNotification
+Payload: {"mbrConfYn":"N"}
+Response: https://www.gugus.co.kr/myNotification/totalCountMyNotification - 200
+Body snippet: 
+
+Body snippet: <!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Cookie to LocalStorage synchronize</title>
+</head>
+<body>
+<script>
+    /*<![CDATA[*/
+    const VIEW_MODEL = {} || {};
+    const widerplanetUserId = VIEW_MODEL?.wp_uid;
+
+    if (VIEW_MODEL) {
+        window.addEventListener
+
+Response: https://kn.acrosspf.com/across_adn_uids.ad - 200
+Request: GET https://dsum-sec.casalemedia.com/rum?cm_dsp_id=19&external_user_id=12cb43b7-f484-4f24-b4b5-aec6b4c10088
+Request: GET https://act.ds.kakao.com/match?d=110&uid=EstDt_SETyS0ta7GtMEAiA
+Request: GET https://pixel.rubiconproject.com/tap.php?v=1552048&nid=5676&put=EstDt_SETyS0ta7GtMEAiA
+Request: GET https://sync.taboola.com/sg/molocortbnative-network/1/rtb-h/?taboola_hm=EstDt_SETyS0ta7GtMEAiA
+
+
+
+Response: https://www.gugus.co.kr/log - 200
+Body snippet: {"resultCode":"0","resultMsg":"SUCCESS","popularSrchTermList":[{"keyword":"샤넬 가방","ranking":1,"prevRank":1,"regDtm":"2026-04-09T05:20:01"},{"keyword":"루이비통 가방","ranking":2,"prevRank":2,"regDtm":"2026-04-09T05:20:01"},{"keyword":"에르메스 가방","ranking":3,"prevRank":3,"regDtm":"2026-04-09T05:20:01"},{"key
+
+Body snippet: <!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Cookie to LocalStorage synchronize</title>
+</head>
+<body>
+<script>
+    /*<![CDATA[*/
+    const VIEW_MODEL = {} || {};
+    const widerplanetUserId = VIEW_MODEL?.wp_uid;
+
+    if (VIEW_MODEL) {
+        window.addEventListener
+
+Body snippet: {"totalCount":0}
+
+Body snippet: try{var adn_ti="";var adn_pi="";var adn_ui="";var adn_ci="";var adn_gi="";var adn_ii="";var adn_ki="";var adn_wd="";var rb_adn_uid="rb-adn-1-8e58306b751925a3fc5cd59e1cc28fff";}catch(e){}
+
+
+
+Response: https://www.gugus.co.kr/dp/main/selectListGnbMenu - 200
+Response: https://pixelfnt-us.dsp-api.moloco.com/v1/cm/init?source=MOLOCO_PIXEL?mlc_cm - 200
+Request: GET https://dsum-sec.casalemedia.com/rum?cm_dsp_id=19&external_user_id=9d6ef040-ecfa-4a20-b8e2-2272304b00fb
+Request: GET https://act.ds.kakao.com/match?d=110&uid=nW7wQOz6SiC44iJyMEsA-w
+Request: GET https://pixel.rubiconproject.com/tap.php?v=1552048&nid=5676&put=nW7wQOz6SiC44iJyMEsA-w
+Request: GET https://sync.taboola.com/sg/molocortbnative-network/1/rtb-h/?taboola_hm=nW7wQOz6SiC44iJyMEsA-w
+Response: https://act.ds.kakao.com/match?d=110&uid=EstDt_SETyS0ta7GtMEAiA - 307
+Request: GET https://analytics.ad.daum.net/match2?DSPR=%7B%22mcr%22:%7B%22t%22:%2220260409%22,%22u%22:%22EstDt_SETyS0ta7GtMEAiA%22%7D,%22v%22:1%7D
+Response: https://pixelfnt-us.dsp-api.moloco.com/v1/pixels/moloco/events?pixel_id=nxt-squidpxl - 200
+Body snippet: <!DOCTYPE html>
+<html>
+<head>
+</head>
+<body><img class="cm" height="1" src="https://cm.g.doubleclick.net/pixel?google_nid=moloco_ads&amp;google_cm&amp;google_hm=EstDt_SETyS0ta7GtMEAiA" width="1" style="display: none;"><img class="cm" height="1" src="https://dsum-sec.casalemedia.com/rum?cm_dsp_id=19&
+
+Request: GET https://nam.veta.naver.com/nac/2
+
+Response: https://www.gugus.co.kr/assets/vendors/pretendard-1.3.9/font/Pretendard-SemiBold-d3b288a528801dae385d6f104693e022.woff2 - 200
+Response: https://act.ds.kakao.com/match?d=110&uid=nW7wQOz6SiC44iJyMEsA-w - 307
+Request: GET https://analytics.ad.daum.net/match2?DSPR=%7B%22mcr%22:%7B%22t%22:%2220260409%22,%22u%22:%22nW7wQOz6SiC44iJyMEsA-w%22%7D,%22v%22:1%7D
+Response: https://analytics.ad.daum.net/match2?DSPR=%7B%22mcr%22:%7B%22t%22:%2220260409%22,%22u%22:%22EstDt_SETyS0ta7GtMEAiA%22%7D,%22v%22:1%7D - 200
+Body snippet: 
+
+Body snippet: <!-- gnb-swiper-wrap -->
+<div class="gnb-swiper-wrap">
+	<!-- gnb-list -->
+	<ul class="gnb-list swiper-wrapper">
+		<!-- DESC :: 활성화된 경우 [gnb-link]에 [is-active] class 추가 필요 -->
+		<!--<li class="gnb-item swiper-slide"><a href="/" id="1001" class="gnb-link" th:classappend="${mCtgrNo == '1001'? 'is-activ
+
+Body snippet: <!DOCTYPE html>
+<html>
+<head>
+</head>
+<body><img class="cm" height="1" src="https://cm.g.doubleclick.net/pixel?google_nid=moloco_ads&amp;google_cm&amp;google_hm=nW7wQOz6SiC44iJyMEsA-w" width="1" style="display: none;"><img class="cm" height="1" src="https://dsum-sec.casalemedia.com/rum?cm_dsp_id=19&
+
+
+Response: https://dsum-sec.casalemedia.com/rum?cm_dsp_id=19&external_user_id=12cb43b7-f484-4f24-b4b5-aec6b4c10088 - 302
+Request: GET https://dsum-sec.casalemedia.com/rum?cm_dsp_id=19&external_user_id=12cb43b7-f484-4f24-b4b5-aec6b4c10088&C=1
+Response: https://analytics.ad.daum.net/match2?DSPR=%7B%22mcr%22:%7B%22t%22:%2220260409%22,%22u%22:%22nW7wQOz6SiC44iJyMEsA-w%22%7D,%22v%22:1%7D - 200
+
+
+Body snippet: 
+
+Body snippet: 
+
+Request: GET https://astg.widerplanet.com/delivery/storage?request_id=null&wp_uid=2-5ef7a2af024f45dfe66de647795ce844-s1775720291.24462%7Cwindows_10%7Cchrome-1p9u2f6&qsc=1p0k807
+Request: GET https://act.ds.kakao.com/match?d=106&uid=5ef7a2af024f45dfe66de647795ce844
+Request: GET https://cm.mman.kr/cm.mezzo/?buyerid=5ef7a2af024f45dfe66de647795ce844&partnerkey=widerplanet&url=__STR_URL_SET
+Request: GET https://cm-exchange.toast.com/bi/pixel?cm_pid=1107948209&puid=5ef7a2af024f45dfe66de647795ce844&toast_push
+Request: GET https://sbm.nate.com/setCookie?venderKey=wider&userKey=5ef7a2af024f45dfe66de647795ce844
+Request: GET https://cm.igaw.io/v1/usersync?dsp_no=700&user_id=5ef7a2af024f45dfe66de647795ce844
+Request: GET https://mixer.mobon.net/match?id=5ef7a2af024f45dfe66de647795ce844&code=03
+Request: GET https://sync.bidence.net/dsp/9504ed4c5482b211d593135eb26474aa?dsp_uid=5ef7a2af024f45dfe66de647795ce844
+Request: GET https://cookie.momento.dev/cookie/WIDER?buyeruid=5ef7a2af024f45dfe66de647795ce844
+Response: https://dsum-sec.casalemedia.com/rum?cm_dsp_id=19&external_user_id=9d6ef040-ecfa-4a20-b8e2-2272304b00fb - 302
+Request: GET https://dsum-sec.casalemedia.com/rum?cm_dsp_id=19&external_user_id=9d6ef040-ecfa-4a20-b8e2-2272304b00fb&C=1
+Response: https://nam.veta.naver.com/nac/2 - 200
+
+Response: https://astg.widerplanet.com/delivery/storage?request_id=null&wp_uid=2-5ef7a2af024f45dfe66de647795ce844-s1775720291.24462%7Cwindows_10%7Cchrome-1p9u2f6&qsc=1p0k807 - 200
+Response: https://act.ds.kakao.com/match?d=106&uid=5ef7a2af024f45dfe66de647795ce844 - 307
+Request: GET https://analytics.ad.daum.net/match2?DSPR=%7B%22mcr%22:%7B%22t%22:%2220260409%22,%22u%22:%22nW7wQOz6SiC44iJyMEsA-w%22%7D,%22v%22:1,%22wr%22:%7B%22t%22:%2220260409%22,%22u%22:%225ef7a2af024f45dfe66de647795ce844%22%7D%7D
+Body snippet: {"nac":"TOxGBAhrbj2L"}
+
+
+Body snippet: {}
+
+Response: https://dsum-sec.casalemedia.com/rum?cm_dsp_id=19&external_user_id=12cb43b7-f484-4f24-b4b5-aec6b4c10088&C=1 - 200
+
+Body snippet: <!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Cookie to LocalStorage synchronize</title>
+</head>
+<body>
+<script>
+    /*<![CDATA[*/
+    const VIEW_MODEL = {"wp_uid":"2-5ef7a2af024f45dfe66de647795ce844-s1775720291.24462|windows_10|chrome-1p9u2f6"} || {};
+    const wider
+
+Response: https://analytics.ad.daum.net/match2?DSPR=%7B%22mcr%22:%7B%22t%22:%2220260409%22,%22u%22:%22nW7wQOz6SiC44iJyMEsA-w%22%7D,%22v%22:1,%22wr%22:%7B%22t%22:%2220260409%22,%22u%22:%225ef7a2af024f45dfe66de647795ce844%22%7D%7D - 200
+Response: https://cm-exchange.toast.com/bi/pixel?cm_pid=1107948209&puid=5ef7a2af024f45dfe66de647795ce844&toast_push - 302
+Request: GET https://cm.nhnace.com/bi/pixel?cm_pid=1107948209&puid=5ef7a2af024f45dfe66de647795ce844&toast_push&chain=eyJiaWQiOiJaTExDNkRVVEVIWUdJOTk1NEVEUzVBUTNBIiwicmVmIjoiLnRvYXN0LmNvbSJ9
+Response: https://sbm.nate.com/setCookie?venderKey=wider&userKey=5ef7a2af024f45dfe66de647795ce844 - 200
+Response: https://cm.mman.kr/cm.mezzo/?buyerid=5ef7a2af024f45dfe66de647795ce844&partnerkey=widerplanet&url=__STR_URL_SET - 204
+Response: https://mixer.mobon.net/match?id=5ef7a2af024f45dfe66de647795ce844&code=03 - 200
+Response: https://cookie.momento.dev/cookie/WIDER?buyeruid=5ef7a2af024f45dfe66de647795ce844 - 200
+Response: https://sync.bidence.net/dsp/9504ed4c5482b211d593135eb26474aa?dsp_uid=5ef7a2af024f45dfe66de647795ce844 - 302
+Request: GET https://mixer.mobon.net/match?id=szmKDfh3mtYA3W7C3izWptJ9qSAFD0qVFUAMqvi40zxyWmr0Ach3wMqza6wJUQZW%00&code=08
+
+
+
+Response: https://mixer.mobon.net/match?id=szmKDfh3mtYA3W7C3izWptJ9qSAFD0qVFUAMqvi40zxyWmr0Ach3wMqza6wJUQZW%00&code=08 - 200
+Response: https://cm.nhnace.com/bi/pixel?cm_pid=1107948209&puid=5ef7a2af024f45dfe66de647795ce844&toast_push&chain=eyJiaWQiOiJaTExDNkRVVEVIWUdJOTk1NEVEUzVBUTNBIiwicmVmIjoiLnRvYXN0LmNvbSJ9 - 302
+Request: GET https://astg.widerplanet.com/delivery/wpg_a.php?bid=ZLLC6DUTEHYGI9954EDS5AQ3A
+Response: https://dsum-sec.casalemedia.com/rum?cm_dsp_id=19&external_user_id=9d6ef040-ecfa-4a20-b8e2-2272304b00fb&C=1 - 200
+Response: https://sync.taboola.com/sg/molocortbnative-network/1/rtb-h/?taboola_hm=EstDt_SETyS0ta7GtMEAiA - 200
+Response: https://sync.taboola.com/sg/molocortbnative-network/1/rtb-h/?taboola_hm=nW7wQOz6SiC44iJyMEsA-w - 200
+Body snippet: 
+
+Body snippet: 
+
+Body snippet: 
+
+Body snippet: 
+
+Body snippet: 
+
+
+Response: https://astg.widerplanet.com/delivery/wpg_a.php?bid=ZLLC6DUTEHYGI9954EDS5AQ3A - 200
+Body snippet: 
+
+
+Body snippet: 
+
+Body snippet: 
+
+
+Response: https://cm.igaw.io/v1/usersync?dsp_no=700&user_id=5ef7a2af024f45dfe66de647795ce844 - 200
+Request: GET https://gum.criteo.com/syncframe?topUrl=www.gugus.co.kr&origin=onetag
+
+Request: POST https://stats.g.doubleclick.net/g/collect?v=2&tid=G-0NRZG5BJDN&cid=537523371.1775720292&gtm=45je6471v896446022za200zb881550156zd881550156&aip=1&dma=0&gcd=13l3l3l3l1l1&npa=0&frm=0&tag_exp=0~115616985~115938465~115938469~118487544
+Response: https://gum.criteo.com/syncframe?topUrl=www.gugus.co.kr&origin=onetag - 200
+Request: POST https://stats.g.doubleclick.net/g/collect?v=2&tid=G-B31THTPW19&cid=537523371.1775720292&gtm=45je6471v894375518za200zd894375518&aip=1&dma=0&gcd=13l3l3l3l1l1&npa=0&frm=0&tag_exp=0~115938465~115938468~117384406~118487544
+Response: https://pixel.rubiconproject.com/tap.php?v=1552048&nid=5676&put=EstDt_SETyS0ta7GtMEAiA - 200
+Request: GET https://sslwidget.criteo.com/event?a=13884&v=5.45.0&p0=e%3Dce%26m%3D%255B%255D%26h%3Dsha256&p1=e%3Dexd%26site_type%3Dd&p2=e%3Dvh&p3=e%3Ddis&tld=gugus.co.kr&dy=1&fu=https%253A%252F%252Fwww.gugus.co.kr%252Fsearch%252FviewSearchList%253FsearchTerm%253D%2525EB%252582%252598%2525EC%25259D%2525B4%2525ED%252582%2525A4&ceid=93f25f11-20fc-4d6e-b0c8-2d7ecc7e45ce
+
+Request: GET https://t1.daumcdn.net/kas/static/third-party/cookie/ct2.html
+Body snippet: <!DOCTYPE html>
+<html>
+<head>
+    <script type="text/javascript">
+        !function(){"use strict";var t,n,i,o,r=function(n,t){return(r=Object.setPrototypeOf||{__proto__:[]}instanceof Array&&function(n,t){n.__proto__=t}||function(n,t){for(var i in t)t.hasOwnProperty(i)&&(n[i]=t[i])})(n,t)};(n=t=t||{
+
+Response: https://t1.daumcdn.net/kas/static/third-party/cookie/ct2.html - 200
+Response: https://pixel.rubiconproject.com/tap.php?v=1552048&nid=5676&put=nW7wQOz6SiC44iJyMEsA-w - 200
+Response: https://stats.g.doubleclick.net/g/collect?v=2&tid=G-0NRZG5BJDN&cid=537523371.1775720292&gtm=45je6471v896446022za200zb881550156zd881550156&aip=1&dma=0&gcd=13l3l3l3l1l1&npa=0&frm=0&tag_exp=0~115616985~115938465~115938469~118487544 - 204
+Response: https://stats.g.doubleclick.net/g/collect?v=2&tid=G-B31THTPW19&cid=537523371.1775720292&gtm=45je6471v894375518za200zd894375518&aip=1&dma=0&gcd=13l3l3l3l1l1&npa=0&frm=0&tag_exp=0~115938465~115938468~117384406~118487544 - 204
+
+Request: GET https://bc.ad.daum.net/bc?d=%7B%22track_id%22%3A%22804974838687577357%22%2C%22event_code%22%3A%22PageView%22%2C%22params%22%3A%7B%7D%2C%22props%22%3A%7B%22app_key%22%3A%221b2fe87b308a3888ed375fbe3419c9b1%22%2C%22app_access_token%22%3Anull%2C%22lmt%22%3A%22N%22%7D%2C%22site%22%3A%7B%22identifier%22%3A%22www.gugus.co.kr%22%7D%2C%22sdk%22%3A%7B%22type%22%3A%22WEB%22%2C%22version%22%3A%221.6.4%22%2C%22tpc%22%3A%22Y%22%7D%2C%22page%22%3A%7B%22url%22%3A%22https%3A%2F%2Fwww.gugus.co.kr%2Fsearch%2FviewSearchList%3FsearchTerm%3D%25EB%2582%2598%25EC%259D%25B4%25ED%2582%25A4%22%2C%22is_frame_env%22%3Afalse%7D%2C%22device%22%3A%7B%22dnt%22%3A%22N%22%2C%22device_type%22%3A%22pc%22%2C%22is_mobile%22%3A%22N%22%2C%22browser%22%3A%22HeadlessChrome%22%2C%22browser_version%22%3A%22145.0.7632.6%22%2C%22os%22%3A%22Windows%22%2C%22os_version%22%3A%2219.0.0%22%7D%7D
+Body snippet: 
+
+Body snippet: <!DOCTYPE html>
+<html>
+  <body>
+    <script>
+      var message = "adfit:3PC:unsupported";
+
+      try {
+        document.cookie = "test=U; SameSite=None; Path=/; Secure; Max-Age=3600;";
+        document.cookie = "__Host-test=P; SameSite=None; Path=/; Secure; Max-Age=3600; Partitioned;";
+
+        if (
+
+Body snippet: 
+
+Request: POST https://tk.mediacategory.com/aggregate/util
+Payload: {"adverId":"gugusseller","identKey":"","identNumber":"","url":"https://www.gugus.co.kr/search/viewSearchList?searchTerm=%EB%82%98%EC%9D%B4%ED%82%A4","referrer":""}
+Request: POST https://api.mediacategory.com/rtb/redirectUrl
+Payload: {}
+Response: https://bc.ad.daum.net/bc?d=%7B%22track_id%22%3A%22804974838687577357%22%2C%22event_code%22%3A%22PageView%22%2C%22params%22%3A%7B%7D%2C%22props%22%3A%7B%22app_key%22%3A%221b2fe87b308a3888ed375fbe3419c9b1%22%2C%22app_access_token%22%3Anull%2C%22lmt%22%3A%22N%22%7D%2C%22site%22%3A%7B%22identifier%22%3A%22www.gugus.co.kr%22%7D%2C%22sdk%22%3A%7B%22type%22%3A%22WEB%22%2C%22version%22%3A%221.6.4%22%2C%22tpc%22%3A%22Y%22%7D%2C%22page%22%3A%7B%22url%22%3A%22https%3A%2F%2Fwww.gugus.co.kr%2Fsearch%2FviewSearchList%3FsearchTerm%3D%25EB%2582%2598%25EC%259D%25B4%25ED%2582%25A4%22%2C%22is_frame_env%22%3Afalse%7D%2C%22device%22%3A%7B%22dnt%22%3A%22N%22%2C%22device_type%22%3A%22pc%22%2C%22is_mobile%22%3A%22N%22%2C%22browser%22%3A%22HeadlessChrome%22%2C%22browser_version%22%3A%22145.0.7632.6%22%2C%22os%22%3A%22Windows%22%2C%22os_version%22%3A%2219.0.0%22%7D%7D - 204
+Request: GET https://connect.facebook.net/signals/config/1453299051425342?v=2.9.293&r=stable&domain=www.gugus.co.kr&hme=295b1b33901e14aeab879c0b58f907ef4d5f44fdd19814310771af911c5f6ac8&ex_m=102%2C198%2C147%2C22%2C70%2C71%2C139%2C66%2C65%2C11%2C155%2C88%2C16%2C132%2C124%2C37%2C73%2C76%2C130%2C152%2C157%2C8%2C4%2C5%2C7%2C6%2C3%2C89%2C99%2C158%2C163%2C212%2C60%2C179%2C180%2C53%2C267%2C30%2C72%2C224%2C223%2C222%2C23%2C32%2C101%2C59%2C10%2C61%2C95%2C96%2C97%2C103%2C127%2C31%2C29%2C129%2C126%2C125%2C148%2C74%2C151%2C149%2C150%2C48%2C58%2C120%2C15%2C154%2C43%2C254%2C255%2C253%2C26%2C27%2C28%2C46%2C140%2C75%2C110%2C18%2C20%2C42%2C38%2C40%2C39%2C81%2C90%2C94%2C108%2C138%2C141%2C44%2C109%2C24%2C21%2C116%2C67%2C35%2C143%2C142%2C144%2C135%2C133%2C25%2C34%2C57%2C107%2C153%2C68%2C17%2C145%2C112%2C79%2C64%2C19%2C83%2C84%2C113%2C82%2C33%2C284%2C205%2C194%2C195%2C193%2C287%2C279%2C50%2C206%2C105%2C128%2C78%2C118%2C52%2C45%2C47%2C111%2C117%2C123%2C56%2C62%2C51%2C54%2C98%2C156%2C1%2C121%2C14%2C119%2C12%2C2%2C55%2C91%2C63%2C115%2C87%2C86%2C159%2C160%2C92%2C93%2C9%2C122%2C100%2C49%2C136%2C85%2C77%2C69%2C114%2C104%2C41%2C137%2C0%2C80%2C131%2C134%2C146%2C36%2C106%2C13%2C161
+
+Response: https://api.mediacategory.com/rtb/redirectUrl - 200
+Response: https://tk.mediacategory.com/aggregate/util - 200
+Response: https://sslwidget.criteo.com/event?a=13884&v=5.45.0&p0=e%3Dce%26m%3D%255B%255D%26h%3Dsha256&p1=e%3Dexd%26site_type%3Dd&p2=e%3Dvh&p3=e%3Ddis&tld=gugus.co.kr&dy=1&fu=https%253A%252F%252Fwww.gugus.co.kr%252Fsearch%252FviewSearchList%253FsearchTerm%253D%2525EB%252582%252598%2525EC%25259D%2525B4%2525ED%252582%2525A4&ceid=93f25f11-20fc-4d6e-b0c8-2d7ecc7e45ce - 200
+Response: https://connect.facebook.net/signals/config/1453299051425342?v=2.9.293&r=stable&domain=www.gugus.co.kr&hme=295b1b33901e14aeab879c0b58f907ef4d5f44fdd19814310771af911c5f6ac8&ex_m=102%2C198%2C147%2C22%2C70%2C71%2C139%2C66%2C65%2C11%2C155%2C88%2C16%2C132%2C124%2C37%2C73%2C76%2C130%2C152%2C157%2C8%2C4%2C5%2C7%2C6%2C3%2C89%2C99%2C158%2C163%2C212%2C60%2C179%2C180%2C53%2C267%2C30%2C72%2C224%2C223%2C222%2C23%2C32%2C101%2C59%2C10%2C61%2C95%2C96%2C97%2C103%2C127%2C31%2C29%2C129%2C126%2C125%2C148%2C74%2C151%2C149%2C150%2C48%2C58%2C120%2C15%2C154%2C43%2C254%2C255%2C253%2C26%2C27%2C28%2C46%2C140%2C75%2C110%2C18%2C20%2C42%2C38%2C40%2C39%2C81%2C90%2C94%2C108%2C138%2C141%2C44%2C109%2C24%2C21%2C116%2C67%2C35%2C143%2C142%2C144%2C135%2C133%2C25%2C34%2C57%2C107%2C153%2C68%2C17%2C145%2C112%2C79%2C64%2C19%2C83%2C84%2C113%2C82%2C33%2C284%2C205%2C194%2C195%2C193%2C287%2C279%2C50%2C206%2C105%2C128%2C78%2C118%2C52%2C45%2C47%2C111%2C117%2C123%2C56%2C62%2C51%2C54%2C98%2C156%2C1%2C121%2C14%2C119%2C12%2C2%2C55%2C91%2C63%2C115%2C87%2C86%2C159%2C160%2C92%2C93%2C9%2C122%2C100%2C49%2C136%2C85%2C77%2C69%2C114%2C104%2C41%2C137%2C0%2C80%2C131%2C134%2C146%2C36%2C106%2C13%2C161 - 200
+Body snippet: /*<!--*//*-->*/
+
+Request: POST https://collect.daangn.com/p/c?id=1756453733599400001&uid=km%7Cwww.gugus.co.kr%7C1775720291657%7C46b2436b-2248-4c79-9d06-ff15484127ca&et=ViewPage&rl=&l=https%3A%2F%2Fwww.gugus.co.kr%2Fsearch%2FviewSearchList%3FsearchTerm%3D%25EB%2582%2598%25EC%259D%25B4%25ED%2582%25A4&ts=1775720291872&pl=%7B%7D&fp=1d1820cc56228d3fa40f8b07645bfa21&md=%7B%22sw%22%3A1280%2C%22sh%22%3A720%2C%22ec%22%3A0%2C%22it%22%3A1775720291657%2C%22v%22%3A%220.5.0%22%7D
+Body snippet: {"status":false,"redirectUrl":"","redirectUrl_g":"","redirectUrl_k":"","send_rtb_date":"","msg":"au_id가 존재하지 않습니다."}
+
+Body snippet: {"respMssg":"정상처리 되었습니다.","parameters":{"_auid":"b25b22510cc9f5db-184c943319d712b918c4a2e","_ip_info":"58.127.51.53.8651516"},"respCode":"MOIF0000"}
+
+Body snippet: /**
+* Copyright (c) 2017-present, Facebook, Inc. All rights reserved.
+*
+* You are hereby granted a non-exclusive, worldwide, royalty-free license to use,
+* copy, modify, and distribute this software in source code or binary form for use
+* in connection with the web services and APIs provided by Face
+
+Response: https://collect.daangn.com/p/c?id=1756453733599400001&uid=km%7Cwww.gugus.co.kr%7C1775720291657%7C46b2436b-2248-4c79-9d06-ff15484127ca&et=ViewPage&rl=&l=https%3A%2F%2Fwww.gugus.co.kr%2Fsearch%2FviewSearchList%3FsearchTerm%3D%25EB%2582%2598%25EC%259D%25B4%25ED%2582%25A4&ts=1775720291872&pl=%7B%7D&fp=1d1820cc56228d3fa40f8b07645bfa21&md=%7B%22sw%22%3A1280%2C%22sh%22%3A720%2C%22ec%22%3A0%2C%22it%22%3A1775720291657%2C%22v%22%3A%220.5.0%22%7D - 200
+Body snippet: 
+
+Request: GET https://kn.acrosspf.com/ads_1.0.2.ad?ad_ids=rb-adn-1-8e58306b751925a3fc5cd59e1cc28fff&u=105714&t=home&ts=35361949359
+Request: GET https://idm.skplanet.com/pixel?nid=45&uid=rb-adn-1-8e58306b751925a3fc5cd59e1cc28fff&channel=web&url=https%3A%2F%2Fidm.skplanet.com%2Fgetuid
+Response: https://idm.skplanet.com/pixel?nid=45&uid=rb-adn-1-8e58306b751925a3fc5cd59e1cc28fff&channel=web&url=https%3A%2F%2Fidm.skplanet.com%2Fgetuid - 302
+Request: GET https://idm.skplanet.com/pixelb?new_dmp_uid=Y&nid=45&uid=rb-adn-1-8e58306b751925a3fc5cd59e1cc28fff&channel=web&url=https%3A%2F%2Fidm.skplanet.com%2Fgetuid
+Response: https://kn.acrosspf.com/ads_1.0.2.ad?ad_ids=rb-adn-1-8e58306b751925a3fc5cd59e1cc28fff&u=105714&t=home&ts=35361949359 - 200
+
+Response: https://idm.skplanet.com/pixelb?new_dmp_uid=Y&nid=45&uid=rb-adn-1-8e58306b751925a3fc5cd59e1cc28fff&channel=web&url=https%3A%2F%2Fidm.skplanet.com%2Fgetuid - 302
+Request: GET https://idm.skplanet.com/getuid
+
+Body snippet: 
+
+Request: POST https://gw.tune720.com/api/v3/tracking
+Payload: {"trackingDatas":[{"id":"11f1324ab33db3672137a05b","type":"00001","dttm":"2026-04-09 16:38:11","currUrl":"https://www.gugus.co.kr/search/viewSearchList?searchTerm=%EB%82%98%EC%9D%B4%ED%82%A4","referer":"","sessionId":"7036156d-54ab-431c-8968-b0beb57f0a14","pvCountYn":"Y","item":{"slc":"3"}}],"appKey":"1jy4xrxk28vae1jy4xrxk2","adverId":"gugusseller","auid":"b25b22510cc9f5db-184c943319d712b918c4a2e","identNumber":"58.127.51.53.8651516","tkid":"09276d5c-7786-4513-9122-466f2380fb87","hostingType":"9
+Response: https://gw.tune720.com/api/v3/tracking - 200
+Request: GET https://ib.adnxs.com/setuid?entity=315&code=-RIQIAjqOzeuTMj9pFWJz3EuezNVQ863Le6HnSdf8sg&consent=1
+Body snippet: 
+
+Response: https://ib.adnxs.com/setuid?entity=315&code=-RIQIAjqOzeuTMj9pFWJz3EuezNVQ863Le6HnSdf8sg&consent=1 - 200
+

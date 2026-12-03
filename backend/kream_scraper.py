@@ -1,3 +1,4 @@
+from curl_cffi import requests
 import json
 import re
 import time
@@ -6,7 +7,7 @@ import urllib.parse
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Optional, List, Dict, Any
-from curl_cffi import requests
+# import requests
 
 from config import TOKEN_FILE
 
@@ -40,15 +41,23 @@ def build_headers(token_data: Optional[Dict[str, str]] = None) -> dict:
     device_id = token_data.get("device_id") if token_data else None
     
     h = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36",
         "Accept": "application/json, text/plain, */*",
-        "X-Kream-Api-Version": "54",
+        "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7,en-GB;q=0.6",
+        "X-Kream-Api-Version": "56",
         "X-Kream-Client-Datetime": get_now_kst(),
-        "X-Kream-Web-Build-Version": "26.2.2",
+        "X-Kream-Web-Build-Version": "26.4.2",
         "X-Kream-Web-Request-Secret": "kream-djscjsghdkd",
         "X-Kream-Device-Id": device_id or "web;340c907e-fb6c-4c19-b547-49b14299019e",
-        "Origin": "https://kream.co.kr",
+        "Origin": "https://www.kream.co.kr",
+        "Referer": "https://www.kream.co.kr/",
         "priority": "u=1, i",
+        "sec-ch-ua": '"Chromium";v="146", "Not-A.Brand";v="24", "Google Chrome";v="146"',
+        "sec-ch-ua-mobile": "?0",
+        "sec-ch-ua-platform": '"Windows"',
+        "sec-fetch-dest": "empty",
+        "sec-fetch-mode": "cors",
+        "sec-fetch-site": "same-site",
     }
     if token:
         clean = token.strip()
@@ -71,8 +80,9 @@ def _get(url: str, token_data: Optional[Dict[str, str]] = None, **kwargs) -> Opt
     if "headers" in kwargs:
         headers.update(kwargs.pop("headers"))
 
-    kwargs.setdefault("impersonate", "chrome120")
-    kwargs.setdefault("timeout", 10)
+    # curl_cffi 특화 옵션
+    kwargs.setdefault("impersonate", "chrome")
+    kwargs.setdefault("timeout", 15)
 
     for attempt in range(2):
         try:
@@ -139,12 +149,11 @@ def get_product_info(product_id: str) -> Optional[dict]:
     """상품 정보 수집"""
     pdp_url = f"https://kream.co.kr/products/{product_id}"
     res = _get(pdp_url, headers={"Accept": "text/html"})
-    if not res or res.status_code != 200: return None
-
-    html_content = res.text
+    
+    # 기본 정보 폴백 (수집 중단 방지)
     info = {
         "id": str(product_id),
-        "name": None,
+        "name": f"Product {product_id}",
         "translated_name": None,
         "brand": None,
         "model_number": None,
@@ -154,6 +163,11 @@ def get_product_info(product_id: str) -> Optional[dict]:
         "size_options": [],
     }
 
+    if not res or res.status_code != 200:
+        print(f"[WARN] PDP page unreachable for {product_id}, using basic info.")
+        return info
+
+    html_content = res.text
     title_m = re.search(r'<title>(.*?)<\/title>', html_content)
     if title_m:
         parts = [p.strip() for p in re.split(r'[|\-]', title_m.group(1))]
@@ -237,7 +251,7 @@ def get_product_info(product_id: str) -> Optional[dict]:
                             })
             except Exception as e:
                 if "KREAM_AUTH_REQUIRED" in str(e):
-                    print(f"[WARN] 체결 내역 분석 실패: 인증 토큰이 없거나 만료되었습니다.")
+                    print(f"[WARN] 체결 내역分析 실패: 인증 토큰이 없거나 만료되었습니다.")
                 else:
                     print(f"[WARN] 체결 내역 분석 중 오류: {e}")
 

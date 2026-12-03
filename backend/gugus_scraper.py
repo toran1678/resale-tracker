@@ -3,7 +3,7 @@ import re
 import urllib.parse
 import datetime
 from typing import Dict, Any, List
-from curl_cffi import requests
+import requests
 
 def get_now_kst() -> datetime.datetime:
     """한국 표준시(KST) 기준 현재 시간 반환"""
@@ -31,6 +31,24 @@ def extract_products_from_html(html_text: str) -> List[Dict[str, Any]]:
             return json.loads(match.group(1))
     except:
         pass
+
+    # 방법 4: 페이지 2+ - wishProduct({"gdsNo":...}, this) onclick 속성에서 추출
+    try:
+        import html as html_lib
+        raw_items = re.findall(r'onclick="wishProduct\((\{.*?\})\s*,\s*this\)"', html_text, re.DOTALL)
+        if raw_items:
+            results = []
+            for raw in raw_items:
+                try:
+                    decoded = html_lib.unescape(raw)
+                    item = json.loads(decoded)
+                    results.append(item)
+                except:
+                    continue
+            if results:
+                return results
+    except:
+        pass
         
     return []
 
@@ -43,11 +61,12 @@ def get_gugus_data(keyword: str, max_pages: int = 1) -> Dict[str, Any]:
     }
 
     safe_keyword = urllib.parse.quote(keyword)
-    init_url = f"https://www.gugus.co.kr/search/viewSearchList?searchTerm={safe_keyword}"
+    # result-view endpoint properly triggers brand redirects for luxury brands
+    init_url = f"https://www.gugus.co.kr/search/result-view?searchTerm={safe_keyword}"
     
     try:
         session = requests.Session()
-        res = session.get(init_url, headers=headers, impersonate="chrome110", allow_redirects=True)
+        res = session.get(init_url, headers=headers, allow_redirects=True, timeout=15)
         
         final_url = res.url
         is_brand_page = "/search/" not in final_url
@@ -59,55 +78,60 @@ def get_gugus_data(keyword: str, max_pages: int = 1) -> Dict[str, Any]:
             if match:
                 brand_id = int(match.group(1))
                 print(f"[Info] 브랜드 페이지로 인식됨 (Brand ID: {brand_id})")
+            else:
+                # Fallback for other patterns found in brand pages
+                match = re.search(r"\"brndNo\"\s*:\s*(\d+)", res.text)
+                if match:
+                    brand_id = int(match.group(1))
+                    print(f"[Info] 브랜드 페이지로 인식됨 (brndNo: {brand_id})")
         
-        total_to_fetch = max_pages * 50
+        PER_PAGE = 20  # 구구스 API 페이지당 반환 개수
         all_raw_data = []
-        items_per_request = 10000
         
-        current_page = 1
-        print(f"\n--- '{keyword}' 데이터 수집 시작 (최대 {total_to_fetch}개) ---")
+        print(f"\n--- '{keyword}' 데이터 수집 시작 (최대 {max_pages}페이지 = {max_pages * PER_PAGE}개) ---")
         
-        while len(all_raw_data) < total_to_fetch:
-            fetch_count = min(items_per_request, total_to_fetch - len(all_raw_data))
-            if fetch_count <= 0:
-                break
-                
+        for current_page in range(1, max_pages + 1):
             if brand_id:
                 api_url = "https://www.gugus.co.kr/goodsList/selectListGoodsBase"
                 payload = {
-                    "perPage": fetch_count,
+                    "perPage": PER_PAGE,
                     "page": current_page,
                     "uperCategoryList": [], "categoryList": [], "brandList": [brand_id],
                     "modelList": [], "gradeList": [], "propertyList": [], "shopList": [],
                     "excludeTradingYn": "N", "purcvPsbYn": "N", "sortOrder": "registDate"
                 }
             else:
-                api_url = "https://www.gugus.co.kr/search/selectListSearchGoods"
+                api_url = "https://www.gugus.co.kr/search/selectOpenSearchGoods"
                 payload = {
-                    "perPage": fetch_count,
+                    "perPage": PER_PAGE,
                     "page": current_page,
-                    "searchTerm": keyword,
-                    "sortOrder": "registDate"
+                    "uperCategoryList": [], "categoryList": [], "brandList": [], "modelList": [],
+                    "gradeList": [], "propertyList": [], "shopList": [],
+                    "excludeTradingYn": "N", "purcvPsbYn": "N", "orginSearchTermYn": "Y",
+                    "sortOrder": "ltlyRegDtm", "searchTerm": keyword
                 }
 
-            api_res = session.post(api_url, headers=headers, json=payload, impersonate="chrome110")
-            
-            if api_res.status_code == 200:
-                page_items = extract_products_from_html(api_res.text)
-                items_count = len(page_items) if page_items else 0
+            try:
+                api_res = session.post(api_url, headers=headers, json=payload, timeout=15)
                 
-                print(f"[Page {current_page}] API 요청 완료 | 가져온 데이터 수: {items_count}개")
-                
-                if not page_items:
+                if api_res.status_code == 200:
+                    page_items = extract_products_from_html(api_res.text)
+                    items_count = len(page_items) if page_items else 0
+                    
+                    print(f"[Page {current_page}] 가져온 데이터: {items_count}개")
+                    
+                    if not page_items:
+                        break  # 마지막 페이지 도달
+                    
+                    all_raw_data.extend(page_items)
+                    
+                    if items_count < PER_PAGE:  # 마지막 페이지 감지 (결과가 perPage보다 적음)
+                        break
+                else:
+                    print(f"[gugus] API Error: {api_res.status_code}")
                     break
-                
-                all_raw_data.extend(page_items)
-                
-                if items_count < fetch_count: 
-                    break
-                current_page += 1
-            else:
-                print(f"[gugus] API Error: {api_res.status_code}")
+            except Exception as e:
+                print(f"[gugus] Request Error: {e}")
                 break
 
         # 전체 원본 데이터 저장 (분석용 - 이제 필요 시에만 해제)
